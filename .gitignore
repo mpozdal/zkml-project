@@ -27,6 +27,10 @@ zero-knowledge/attack/**/*_js/
 zero-knowledge/attack-witness/**/*.r1cs
 zero-knowledge/attack-witness/**/*.zkey
 zero-knowledge/attack-witness/**/*_js/
+zero-knowledge/attack-v3/**/*.r1cs
+zero-knowledge/attack-v3/**/*.zkey
+zero-knowledge/attack-v3/credit_classifier_v3_tampered_js/
+# credit_classifier_v3_forged_js/ jest wersjonowany: uzywa go test scenariusza III.
 
 zero-knowledge/proof.json
 zero-knowledge/public.json

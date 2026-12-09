@@ -17,8 +17,11 @@ LIB="-l node_modules/circomlib"
 PTAU="keys/pot12_final.ptau"
 CONTRACTS="../blockchain/contracts"
 
-# Stala entropia kontrybucji fazy 2: artefakty sa materialem badawczym,
-# odtwarzalnosc jest wazniejsza niz tajnosc toksycznych odpadow.
+# Entropia podawana jawnie tylko po to, by skrypt nie pytal o nia
+# interaktywnie. snarkjs i tak domiesza losowosc, wiec kazde uruchomienie
+# daje nowe klucze (a wiec nowe Verifier*.sol i dowody). Uklady ograniczen
+# (R1CS) i sygnaly publiczne sa natomiast deterministyczne. Pomiary gazu
+# korzystaja z wersjonowanych dowodow, nie z regenerowanych.
 ENTROPY="zkml-credit-research-artifact"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -111,9 +114,62 @@ if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_forged_js/credit_
 fi
 echo "v2 odrzuca sfalszowanego swiadka (Assert Failed) - zgodnie z oczekiwaniem"
 
+# ---------------------------------------------------------------- v3
+# Adres wnioskodawcy: konto nr 1 domyslnego mnemonika Hardhat
+# (0x70997970C51812dc3A010C7d01b50e0d17dc79C8), czyli "ofiara" w testach.
+APPLICANT=642829559307850963015472508762062935916233390536
+
+log "v3: kompilacja"
+circom circuits/credit_classifier_v3.circom --r1cs --wasm --sym $LIB -o build/v3
+$SNARKJS r1cs info build/v3/credit_classifier_v3.r1cs
+
+log "v3: konfiguracja Groth16"
+setup_groth16 build/v3/credit_classifier_v3.r1cs keys/credit_classifier_v3
+$SNARKJS zkey export verificationkey keys/credit_classifier_v3_0001.zkey keys/verification_key_v3.json
+$SNARKJS zkey export solidityverifier keys/credit_classifier_v3_0001.zkey "$CONTRACTS/VerifierV3.sol"
+sed -i.bak 's/contract Groth16Verifier /contract Groth16VerifierV3 /' "$CONTRACTS/VerifierV3.sol"
+rm -f "$CONTRACTS/VerifierV3.sol.bak"
+
+log "attack-v3: dowody uczciwy (y = 0) i ofiary (y = 1) zwiazane z adresem"
+V3_WASM=build/v3/credit_classifier_v3_js/credit_classifier_v3.wasm
+V3_ZKEY=keys/credit_classifier_v3_0001.zkey
+node -e "
+const fs = require('fs');
+const a = '$APPLICANT';
+const x = (f) => JSON.parse(fs.readFileSync(f, 'utf8')).x;
+fs.writeFileSync('attack-v3/input_honest.json', JSON.stringify({ x: x('attack/input.json'), applicant: a }));
+fs.writeFileSync('attack-v3/input_victim.json', JSON.stringify({ x: x('build/input.json'), applicant: a }));
+"
+prove $V3_WASM $V3_ZKEY attack-v3/input_honest.json attack-v3/proof_honest.json attack-v3/public_honest.json
+prove $V3_WASM $V3_ZKEY attack-v3/input_victim.json attack-v3/proof_victim.json attack-v3/public_victim.json
+
+log "attack-v3: model z podmieniona waga (scenariusz II)"
+circom attack-v3/credit_classifier_v3_tampered.circom --r1cs --wasm $LIB -o attack-v3
+$SNARKJS groth16 setup attack-v3/credit_classifier_v3_tampered.r1cs "$PTAU" attack-v3/tampered_0000.zkey >/dev/null
+$SNARKJS zkey contribute attack-v3/tampered_0000.zkey attack-v3/tampered_final.zkey \
+	--name="attacker" -e="$ENTROPY-tampered-v3" >/dev/null
+$SNARKJS zkey export verificationkey attack-v3/tampered_final.zkey attack-v3/vk_tampered.json
+prove attack-v3/credit_classifier_v3_tampered_js/credit_classifier_v3_tampered.wasm attack-v3/tampered_final.zkey \
+	attack-v3/input_honest.json attack-v3/proof_tampered.json attack-v3/public_tampered.json
+
+log "attack-v3: falszowanie swiadka (scenariusz III, oczekiwany blad)"
+circom circuits/credit_classifier_v3.circom --r1cs $LIB -o attack-v3
+circom attack-v3/credit_classifier_v3_forged.circom --r1cs --wasm $LIB -o attack-v3
+if ! cmp -s attack-v3/credit_classifier_v3.r1cs attack-v3/credit_classifier_v3_forged.r1cs; then
+	echo "BLAD: R1CS obwodu sfalszowanego rozni sie od v3" >&2
+	exit 1
+fi
+if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_forged_js/credit_classifier_v3_forged.wasm \
+	attack-v3/input_honest.json attack-v3/forged.wtns >/dev/null 2>&1; then
+	echo "BLAD: v3 przyjal sfalszowanego swiadka" >&2
+	exit 1
+fi
+echo "v3 odrzuca sfalszowanego swiadka (Assert Failed) - zgodnie z oczekiwaniem"
+
 # -------------------------------------------------------- podsumowanie
 log "sygnaly publiczne"
 for f in build/public.json attack/public_honest.json attack/public_tampered.json \
-	attack/public_victim.json attack/forged_public.json; do
+	attack/public_victim.json attack/forged_public.json \
+	attack-v3/public_honest.json attack-v3/public_victim.json attack-v3/public_tampered.json; do
 	printf '%-32s %s\n' "$f" "$(tr -d ' \n' <"$f")"
 done
