@@ -30,7 +30,7 @@ zero-knowledge/attack-witness/**/*_js/
 zero-knowledge/attack-v3/**/*.r1cs
 zero-knowledge/attack-v3/**/*.zkey
 zero-knowledge/attack-v3/credit_classifier_v3_tampered_js/
-# credit_classifier_v3_forged_js/ jest wersjonowany: uzywa go test scenariusza III.
+# credit_classifier_v3_forged_js/ i _negrem_js/ sa wersjonowane: uzywa ich test scenariusza III.
 
 zero-knowledge/proof.json
 zero-knowledge/public.json
@@ -58,3 +58,6 @@ yarn-error.log
 # Repozytorium zawiera wylacznie kod prototypu.
 docs/
 tools/
+# Wyniki posrednie analizy obwodow (odtwarzane przez analysis/run-analyzers.sh)
+zero-knowledge/analysis/out/
+zero-knowledge/analysis/circuits/

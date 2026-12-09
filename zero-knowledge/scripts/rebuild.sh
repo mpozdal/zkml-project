@@ -114,6 +114,19 @@ if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_forged_js/credit_
 fi
 echo "v2 odrzuca sfalszowanego swiadka (Assert Failed) - zgodnie z oczekiwaniem"
 
+log "attack-witness: falszowanie przez ujemna reszte wobec v2 (oczekiwany blad)"
+circom attack-witness/credit_classifier_v2_negrem.circom --r1cs --wasm $LIB -o attack-witness
+if ! cmp -s attack-witness/credit_classifier_v2.r1cs attack-witness/credit_classifier_v2_negrem.r1cs; then
+	echo "BLAD: R1CS obwodu z ujemna reszta rozni sie od v2" >&2
+	exit 1
+fi
+if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_negrem_js/credit_classifier_v2_negrem.wasm \
+	attack-witness/input_negrem.json attack-witness/negrem.wtns >/dev/null 2>&1; then
+	echo "BLAD: v2 przyjal swiadka z ujemna reszta" >&2
+	exit 1
+fi
+echo "v2 odrzuca swiadka z ujemna reszta - zgodnie z oczekiwaniem"
+
 # ---------------------------------------------------------------- v3
 # Adres wnioskodawcy: konto nr 1 domyslnego mnemonika Hardhat
 # (0x70997970C51812dc3A010C7d01b50e0d17dc79C8), czyli "ofiara" w testach.
@@ -165,6 +178,19 @@ if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_forged_js/credit_class
 	exit 1
 fi
 echo "v3 odrzuca sfalszowanego swiadka (Assert Failed) - zgodnie z oczekiwaniem"
+
+log "attack-v3: falszowanie przez ujemna reszte wobec v3 (oczekiwany blad)"
+circom attack-v3/credit_classifier_v3_negrem.circom --r1cs --wasm $LIB -o attack-v3
+if ! cmp -s attack-v3/credit_classifier_v3.r1cs attack-v3/credit_classifier_v3_negrem.r1cs; then
+	echo "BLAD: R1CS obwodu z ujemna reszta rozni sie od v3" >&2
+	exit 1
+fi
+if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_negrem_js/credit_classifier_v3_negrem.wasm \
+	attack-v3/input_negrem.json attack-v3/negrem.wtns >/dev/null 2>&1; then
+	echo "BLAD: v3 przyjal swiadka z ujemna reszta" >&2
+	exit 1
+fi
+echo "v3 odrzuca swiadka z ujemna reszta - zgodnie z oczekiwaniem"
 
 # -------------------------------------------------------- podsumowanie
 log "sygnaly publiczne"

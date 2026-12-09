@@ -49,6 +49,7 @@ template CreditClassifierV3Forged(FORGE) {
     signal quotients[4];
     signal score[5];
 
+    component remBits[4];
     component remInRange[4];
     component quotBits[4];
 
@@ -69,6 +70,10 @@ template CreditClassifierV3Forged(FORGE) {
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
         // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
+        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
+        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        remBits[i] = Num2Bits(10);
+        remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
         remInRange[i].in[0] <== absRem[i];
         remInRange[i].in[1] <== SCALE;
