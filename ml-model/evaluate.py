@@ -50,11 +50,13 @@ results["dataset"] = {
 }
 
 # ------------------------------------------------- podział jak w train.py
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X_raw)
-X_train, X_test, y_train, y_test = train_test_split(
-    X_scaled, y, test_size=0.2, random_state=SEED
+X_train_raw, X_test_raw, y_train, y_test = train_test_split(
+    X_raw, y, test_size=0.2, random_state=SEED
 )
+# Skaler dopasowany tylko na czesci treningowej (bez przecieku).
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train_raw)
+X_test = scaler.transform(X_test_raw)
 
 model = LogisticRegression()
 model.fit(X_train, y_train)
@@ -118,7 +120,7 @@ def circuit_score(scaled_row):
 
 scores_int = np.array([circuit_score(row) for row in X_test])
 pred_int_ge = (scores_int >= 0).astype(int)   # próg obwodu
-pred_int_gt = (scores_int > 0).astype(int)    # próg skryptu i aplikacji
+pred_int_gt = (scores_int > 0).astype(int)    # próg ścisły (dawny próg skryptu i aplikacji)
 
 results["quantized"] = {
     "accuracy_ge": round(float(accuracy_score(y_test, pred_int_ge)), 4),

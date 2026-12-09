@@ -23,8 +23,8 @@ template CreditClassifierForged(FORGE) {
     signal input x[4];
     signal output y;
 
-    var w[4] = [-274, -236, -189, 359];
-    var b = 916;
+    var w[4] = [-269, -242, -189, 360];
+    var b = 906;
     var SCALE = 1000;
 
     component xBits[4];

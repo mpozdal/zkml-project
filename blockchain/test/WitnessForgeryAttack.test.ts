@@ -21,7 +21,7 @@ import { network } from 'hardhat';
 // o wielokrotnosc SCALE i pozwala odwrocic decyzje.
 //
 // Wektor wejsciowy jest ten sam, ktorego uzyto w atakach A i B: uczciwy model
-// wystawia score -534 i decyzje odmowna (y = 0). Dowod ze sfalszowanym
+// wystawia score -544 i decyzje odmowna (y = 0). Dowod ze sfalszowanym
 // swiadkiem deklaruje y = 1.
 // ===========================================================================
 
@@ -73,7 +73,7 @@ describe('Atak C: falszowanie swiadka bez zmiany obwodu', function () {
 		expect(forgedSignals[0]).to.equal('1');
 
 		console.log(
-			`\n      uczciwy swiadek     -> y = ${honestSignals[0]} (odmowa, score = -534)`,
+			`\n      uczciwy swiadek     -> y = ${honestSignals[0]} (odmowa, score = -544)`,
 		);
 		console.log(
 			`      sfalszowany swiadek -> y = ${forgedSignals[0]} (zgoda, score przesuniety o 999)`,

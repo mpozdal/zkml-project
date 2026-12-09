@@ -7,7 +7,7 @@
   },
   "model_4_features": {
     "accuracy": 0.725,
-    "auc": 0.5706,
+    "auc": 0.5705,
     "precision_bad": 0.6667,
     "recall_bad": 0.1356,
     "f1_bad": 0.2254,
@@ -44,13 +44,13 @@
     "disagreements": 0,
     "threshold_conflicts": 0,
     "scores_equal_zero": 0,
-    "min_abs_score": 8,
+    "min_abs_score": 7,
     "weights_int": [
-      -274,
-      -236,
+      -269,
+      -242,
       -189,
-      359
+      360
     ],
-    "bias_int": 916
+    "bias_int": 906
   }
 }

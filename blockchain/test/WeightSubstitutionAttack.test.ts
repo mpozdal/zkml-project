@@ -13,9 +13,9 @@ import { network } from 'hardhat';
 // wczytywane z artefaktow wytworzonych w katalogu zero-knowledge/attack.
 //
 // Scenariusz: wnioskodawca o profilu wysokiego ryzyka (dlugi okres
-// kredytowania, wysoka kwota, mlody wiek). Uczciwy model wystawia score -534
+// kredytowania, wysoka kwota, mlody wiek). Uczciwy model wystawia score -544
 // i odrzuca wniosek. Napastnik odwraca znak wagi cechy "duration", przez co
-// jego model wystawia score +562 i wniosek akceptuje.
+// jego model wystawia score +532 i wniosek akceptuje.
 // ===========================================================================
 
 const ARTIFACTS = resolve(

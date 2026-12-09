@@ -9,10 +9,10 @@ include "circuits/bitify.circom";
 // Kopia CreditClassifier z jedna zmieniona waga, uzywana wylacznie do
 // zasymulowania ataku polegajacego na podmianie wag modelu.
 //
-// Waga cechy "duration" zostala odwrocona: -274 -> +274. Napastnik udaje,
+// Waga cechy "duration" zostala odwrocona: -269 -> +269. Napastnik udaje,
 // ze dlugi okres kredytowania podnosi wiarygodnosc zamiast ja obnizac.
-// Dzieki temu wniosek odrzucany przez uczciwy model (score -534) zostaje
-// zaakceptowany przez model podmieniony (score +562).
+// Dzieki temu wniosek odrzucany przez uczciwy model (score -544) zostaje
+// zaakceptowany przez model podmieniony (score +532).
 //
 // Tablica wNeg musi isc w parze ze znakami w tablicy w.
 // ===========================================================================
@@ -21,8 +21,8 @@ template CreditClassifierTampered() {
     signal input x[4];
     signal output y;
 
-    var w[4] = [274, -236, -189, 359];
-    var b = 916;
+    var w[4] = [269, -242, -189, 360];
+    var b = 906;
     var SCALE = 1000;
 
     component xBits[4];
