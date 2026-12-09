@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Pkt 12: Groth16 dla obwodu v3 na krzywej BLS12-381 (prekompilaty EIP-2537).
-# Kompiluje v3 z --prime bls12381, robi lokalna ceremonie 2^12 (jeden
-# uczestnik - wylacznie do pomiarow), dowody dla wejsc z attack-v3/
-# i generuje weryfikator w Solidity oraz dane wywolania.
-# Uzycie (z katalogu zero-knowledge): bash bls12381/build.sh
+# Item 12: Groth16 for circuit v3 on the BLS12-381 curve (EIP-2537 precompiles).
+# Compiles v3 with --prime bls12381, runs a local 2^12 ceremony (a single
+# participant - for measurements only), proves the inputs from attack-v3/
+# and generates the Solidity verifier and calldata.
+# Usage (from the zero-knowledge directory): bash bls12381/build.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 B=bls12381/build K=bls12381/keys
@@ -28,4 +28,4 @@ for n in honest victim; do
 done
 
 node bls12381/gen-verifier.mjs
-echo "Gotowe. Pomiar: cd ../blockchain && npx hardhat test test/ProofSystemGas.test.ts"
+echo "Done. Measure: cd ../blockchain && npx hardhat test test/ProofSystemGas.test.ts"

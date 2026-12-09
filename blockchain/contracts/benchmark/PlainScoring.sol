@@ -2,15 +2,15 @@
 pragma solidity ^0.8.24;
 
 /**
- * @dev Wariant odniesienia dla hipotezy H2: rejestr, ktory liczy model
- *      bezposrednio w lancuchu, bez dowodu z wiedza zerowa.
+ * @dev Baseline for hypothesis H2: a registry that evaluates the model
+ *      directly on-chain, without a zero-knowledge proof.
  *
- *      Cechy wnioskodawcy sa jawnymi argumentami transakcji, co jest
- *      dokladnie ta wlasnoscia, ktorej wariant z dowodem pozwala uniknac.
- *      Kontrakt sluzy wylacznie do pomiaru kosztu gazu w funkcji liczby
- *      cech, dlatego wagi generowane sa arytmetycznie jako stale kodu -
- *      ich wartosci nie wplywaja na koszt, istotna jest liczba mnozen,
- *      dzielen i dodan oraz rozmiar danych wywolania.
+ *      The applicant's features are plain transaction arguments, which is
+ *      exactly what the proof-based variant avoids. The contract only
+ *      measures gas as a function of the number of features, so the weights
+ *      are generated arithmetically as code constants - their values do not
+ *      affect the cost; what matters is the number of multiplications,
+ *      divisions and additions and the calldata size.
  */
 contract PlainScoring {
     int256 private constant SCALE = 1000;

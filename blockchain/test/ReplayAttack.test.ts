@@ -6,16 +6,16 @@ import { expect } from 'chai';
 import { network } from 'hardhat';
 
 // ===========================================================================
-// Atak powtorzeniowy (replay attack).
+// Replay attack (scenarios IV and V against v1).
 //
-// Dowod zk-SNARK jest zwyklym ciagiem danych i pozostaje wazny bez wzgledu
-// na to, kto go przedklada. Sama warstwa kryptograficzna nie chroni zatem
-// przed ponownym uzyciem - zabezpieczenie musi pochodzic z warstwy aplikacji,
-// gdzie kontrakt prowadzi rejestr zuzytych skrotow dowodow.
+// A zk-SNARK proof is plain data and stays valid no matter who submits it.
+// The cryptographic layer alone does not prevent reuse - protection has to
+// come from the application layer, where the contract keeps a registry of
+// used proof hashes.
 //
-// Scenariusz: ofiara zakotwicza wlasna pozytywna decyzje kredytowa (y = 1).
-// Napastnik odczytuje dowod z publicznego lancucha i probuje przedlozyc go
-// ponownie z wlasnego portfela, aby przypisac sobie cudza zgode kredytowa.
+// Scenario: the victim anchors their own positive credit decision (y = 1).
+// The attacker reads the proof from the public chain and tries to submit it
+// again from their own wallet to claim someone else's credit approval.
 // ===========================================================================
 
 const ARTIFACTS = resolve(
@@ -33,7 +33,7 @@ function load<T>(fileName: string): T {
 	return JSON.parse(readFileSync(resolve(ARTIFACTS, fileName), 'utf8')) as T;
 }
 
-/** Wspolrzedne G2 wymagaja zamiany kolejnosci wzgledem serializacji snarkjs. */
+/** G2 coordinates must be swapped relative to the snarkjs serialisation. */
 function toSolidityArgs(proof: SnarkProof) {
 	return {
 		a: [BigInt(proof.pi_a[0]), BigInt(proof.pi_a[1])] as [bigint, bigint],
@@ -52,16 +52,16 @@ async function expectRevert(call: Promise<unknown>, reason: string): Promise<voi
 	} catch (err: unknown) {
 		threw = true;
 		const msg = err instanceof Error ? err.message : String(err);
-		expect(msg).to.include(reason, `niepoprawny powod revertu: ${msg}`);
+		expect(msg).to.include(reason, `wrong revert reason: ${msg}`);
 		const summary = msg
 			.split('\n')
 			.map((line) => line.trim())
 			.filter((line) => line.length > 0)
 			.slice(0, 2)
 			.join(' ');
-		console.log(`\n      [ODRZUCONO PRZEZ LANCUCH] ${summary}`);
+		console.log(`\n      [REJECTED ON-CHAIN] ${summary}`);
 	}
-	expect(threw, `oczekiwano revertu "${reason}", transakcja przeszla`).to.equal(true);
+	expect(threw, `expected revert "${reason}", but the transaction succeeded`).to.equal(true);
 }
 
 async function deployWithRealVerifier() {
@@ -75,17 +75,17 @@ async function deployWithRealVerifier() {
 	return { registry, victim, attacker };
 }
 
-describe('Atak powtorzeniowy', function () {
+describe('Replay attack', function () {
 	const proof = toSolidityArgs(load<SnarkProof>('proof_victim.json'));
 	const signals = load<string[]>('public_victim.json');
 	const decision = [BigInt(signals[0])] as [bigint];
 
-	it('dowod ofiary niesie decyzje pozytywna', function () {
+	it('the victim proof carries a positive decision', function () {
 		expect(signals[0]).to.equal('1');
-		console.log(`\n      dowod ofiary -> decyzja y = ${signals[0]} (zgoda kredytowa)`);
+		console.log(`\n      victim proof -> decision y = ${signals[0]} (credit approval)`);
 	});
 
-	it('BASELINE: ofiara zakotwicza wlasna decyzje', async function () {
+	it('BASELINE: the victim anchors their own decision', async function () {
 		const { registry, victim } = await deployWithRealVerifier();
 
 		await registry.write.anchorCreditDecision(
@@ -101,7 +101,7 @@ describe('Atak powtorzeniowy', function () {
 		expect(isApproved).to.equal(true);
 	});
 
-	it('REPLAY: napastnik nie moze przedlozyc przechwyconego dowodu', async function () {
+	it('REPLAY: the attacker cannot submit a captured proof', async function () {
 		const { registry, victim, attacker } = await deployWithRealVerifier();
 
 		await registry.write.anchorCreditDecision(
@@ -109,7 +109,7 @@ describe('Atak powtorzeniowy', function () {
 			{ account: victim.account },
 		);
 
-		// Napastnik uzywa identycznego dowodu z wlasnego portfela.
+		// The attacker uses the identical proof from their own wallet.
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[1n, proof.a, proof.b, proof.c, decision],
@@ -122,10 +122,10 @@ describe('Atak powtorzeniowy', function () {
 			attacker.account.address,
 			1n,
 		]);
-		expect(exists, 'napastnik nie moze uzyskac wpisu w rejestrze').to.equal(false);
+		expect(exists, 'the attacker must not obtain a registry record').to.equal(false);
 	});
 
-	it('REPLAY: zmiana identyfikatora wniosku nie omija zabezpieczenia', async function () {
+	it('REPLAY: changing the application ID does not bypass the check', async function () {
 		const { registry, victim, attacker } = await deployWithRealVerifier();
 
 		await registry.write.anchorCreditDecision(
@@ -133,8 +133,8 @@ describe('Atak powtorzeniowy', function () {
 			{ account: victim.account },
 		);
 
-		// Skrot dowodu nie obejmuje applicationId, wiec inny identyfikator
-		// prowadzi do tej samej wartosci w mapowaniu usedProofHashes.
+		// The proof hash does not cover applicationId, so a different ID maps
+		// to the same entry in usedProofHashes.
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[999n, proof.a, proof.b, proof.c, decision],
@@ -144,11 +144,11 @@ describe('Atak powtorzeniowy', function () {
 		);
 	});
 
-	it('OGRANICZENIE: dowod nie jest zwiazany z adresem wnioskodawcy', async function () {
+	it('LIMITATION: the proof is not bound to the applicant address (closed in v3)', async function () {
 		const { registry, victim, attacker } = await deployWithRealVerifier();
 
-		// Napastnik podglada transakcje ofiary w mempoolu i uprzedza ja
-		// wlasnym zgloszeniem tego samego dowodu (front-running).
+		// The attacker sees the victim's transaction in the mempool and gets
+		// ahead of it by submitting the same proof (front-running).
 		await registry.write.anchorCreditDecision(
 			[1n, proof.a, proof.b, proof.c, decision],
 			{ account: attacker.account },
@@ -161,7 +161,7 @@ describe('Atak powtorzeniowy', function () {
 		expect(exists).to.equal(true);
 		expect(isApproved).to.equal(true);
 
-		// Ofiara traci mozliwosc zakotwiczenia wlasnej decyzji.
+		// The victim can no longer anchor their own decision.
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[1n, proof.a, proof.b, proof.c, decision],
@@ -171,11 +171,11 @@ describe('Atak powtorzeniowy', function () {
 		);
 
 		console.log(
-			'\n      UWAGA: pierwszy nadawca przejmuje decyzje - brak powiazania dowodu z adresem',
+			'\n      NOTE: the first sender takes the decision - the proof is not bound to an address',
 		);
 	});
 
-	it('skrot dowodu zostaje trwale oznaczony jako zuzyty', async function () {
+	it('the proof hash is permanently marked as used', async function () {
 		const { registry, victim } = await deployWithRealVerifier();
 
 		await registry.write.anchorCreditDecision(
@@ -189,6 +189,6 @@ describe('Atak powtorzeniowy', function () {
 		]);
 
 		expect(await registry.read.usedProofHashes([proofHash])).to.equal(true);
-		console.log(`\n      proofHash oznaczony jako zuzyty: ${proofHash}`);
+		console.log(`\n      proofHash marked as used: ${proofHash}`);
 	});
 });

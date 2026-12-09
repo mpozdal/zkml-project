@@ -4,30 +4,30 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// ARTEFAKT BADAWCZY: falszowanie swiadka przez "ujemna" reszte.
+// RESEARCH ARTIFACT: witness forgery through a "negative" remainder.
 //
-// Uklad ograniczen identyczny z obwodem credit_classifier_v3.circom; rozni sie tylko przypisaniami
-// <--. Reszta absRem = r - M*SCALE jest w ciele rowna p - k. Sam komparator
-// LessThan(16) jej nie odrzuca (suma wewnatrz komparatora zawija sie modulo
-// p), co pozwalalo zwiekszyc iloraz o M <= ~64 w kazdym skladniku i odwrocic
-// decyzje dla wnioskow z wynikiem bliskim zera. Wykryte jako ostrzezenie
-// Circomspect ("Inputs to LessThan need to be constrained"). Po dodaniu
-// Num2Bits(10) na absRem generacja swiadka konczy sie bledem.
+// Same constraint system as credit_classifier_v3.circom; only the <-- assignments differ.
+// The remainder absRem = r - M*SCALE equals p - k in the field. LessThan(16)
+// alone does not reject it (the sum inside the comparator wraps around
+// modulo p), which allowed each quotient to be raised by M <= ~64 and the
+// decision to be flipped for applications scoring close to zero. Reported by
+// Circomspect ("Inputs to LessThan need to be constrained"). With
+// Num2Bits(10) on absRem, witness generation fails.
 //
-// Wektor: x = (-100, -100, -100, -2900), uczciwy score = -70 (y = 0).
+// Vector: x = (-100, -100, -100, -2900), honest score = -70 (y = 0).
 // ===========================================================================
 
 template CreditClassifierV3NegRem() {
     var M[4] = [65, 64, 0, 0];
 
     signal input x[4];
-    signal input applicant;   // adres wnioskodawcy jako liczba (uint160)
+    signal input applicant;   // applicant address as a number (uint160)
     signal output y;
 
-    // --- POWIAZANIE Z NADAWCA: ograniczenie kwadratowe na applicant ---
+    // --- SENDER BINDING: quadratic constraint on applicant ---
     signal applicantSq;
     applicantSq <== applicant * applicant;
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------
 
     var w[4] = [-269, -242, -189, 360];
     var b = 906;
@@ -68,14 +68,14 @@ template CreditClassifierV3NegRem() {
         negDoubleProd[i] <== 2 * products[i];
         absProd[i] <== products[i] - prodNeg[i] * negDoubleProd[i];
 
-        // Jedyna zmiana: iloraz zwiekszony o M[i], reszta "ujemna" (p - k).
+        // The only change: quotient raised by M[i], "negative" remainder (p - k).
         absQuot[i] <-- absProd[i] \ SCALE + M[i];
         absRem[i]  <-- absProd[i] % SCALE - M[i] * SCALE;
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
-        // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
-        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
-        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        // --- FIX: unique decomposition into quotient and remainder ---
+        // LessThan assumes n-bit inputs. Without this decomposition a
+        // "negative" remainder (p - k) passes the comparison.
         remBits[i] = Num2Bits(10);
         remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
@@ -100,8 +100,8 @@ template CreditClassifierV3NegRem() {
         score[i + 1] <== score[i] + quotients[i];
     }
 
-    // |score| < 2^32 (wyprowadzenie w punkcie 3.2.3), wiec przesuniecie
-    // o 2^43 z zapasem gwarantuje nieujemnosc argumentu komparatora.
+    // |score| < 2^32 (derived in Section 3.2.3 of the thesis), so a shift
+    // by 2^43 keeps the comparator argument non-negative with ample margin.
     signal shiftedScore;
     shiftedScore <== score[4] + (1 << 43);
 

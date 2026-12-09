@@ -46,8 +46,8 @@ async function bytes(url) {
 	return new Uint8Array(await res.arrayBuffer());
 }
 
-// performance.memory jest dostepne tylko w Chrome i podaje sterte JS
-// (bez pamieci WebAssembly poza sterta); probkujemy co 20 ms.
+// performance.memory exists only in Chrome and reports the JS heap
+// (WebAssembly memory outside the heap is not included); sampled every 20 ms.
 let peakHeap = 0;
 const sampler = setInterval(() => {
 	if (performance.memory) peakHeap = Math.max(peakHeap, performance.memory.usedJSHeapSize);

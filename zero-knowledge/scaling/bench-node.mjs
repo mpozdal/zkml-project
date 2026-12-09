@@ -1,10 +1,10 @@
 /**
- * Pkt 6: czas generowania dowodu Groth16 w Node.js dla jednego obwodu.
- * Uruchamiany osobno dla kazdego n (osobny proces => osobny pomiar pamieci
- * szczytowej). Mierzy ten sam kod co przegladarka: generator swiadka w
- * WebAssembly + snarkjs.
+ * Item 6: Groth16 proof generation time in Node.js for one circuit.
+ * Run separately for each n (a separate process gives a separate peak memory
+ * measurement). It measures the same code as the browser: the WebAssembly
+ * witness generator + snarkjs.
  *
- * Uzycie: node scaling/bench-node.mjs <n> [runs=20]   (z katalogu zero-knowledge)
+ * Usage: node scaling/bench-node.mjs <n> [runs=20]   (from the zero-knowledge directory)
  */
 
 import { readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -32,7 +32,7 @@ function stats(samples) {
 	return { median: r(median), std: r(Math.sqrt(variance)), mean: r(mean), min: r(sorted[0]), max: r(sorted.at(-1)) };
 }
 
-// Przebieg rozgrzewajacy: kompilacja WebAssembly i inicjalizacja krzywej.
+// Warm-up run: WebAssembly compilation and curve initialisation.
 const warmStart = performance.now();
 await snarkjs.groth16.fullProve(input, WASM, ZKEY);
 const warmupMs = performance.now() - warmStart;
@@ -58,7 +58,7 @@ for (let i = 0; i < RUNS; i += 1) {
 	const v0 = performance.now();
 	const ok = await snarkjs.groth16.verify(vKey, pub, proof);
 	verifyMs.push(performance.now() - v0);
-	if (!ok) throw new Error(`n = ${n}: dowod nie przeszedl weryfikacji`);
+	if (!ok) throw new Error(`n = ${n}: proof failed verification`);
 }
 
 const constraints = JSON.parse(readFileSync(`scaling/build/credit_n${n}.info.json`, 'utf8'));
@@ -72,7 +72,7 @@ const report = {
 	proveMs: stats(proveMs),
 	totalMs: stats(totalMs),
 	verifyLocalMs: stats(verifyMs),
-	// maxRSS: szczytowa pamiec rezydentna procesu (bajty; Node podaje kB).
+	// maxRSS: peak resident memory of the process (bytes; Node reports kB).
 	peakRssBytes: process.resourceUsage().maxRSS * 1024,
 	artifactSizesBytes: {
 		wasm: statSync(WASM).size,
@@ -97,5 +97,5 @@ console.log(
 		`peakRSS=${(report.peakRssBytes / 2 ** 20).toFixed(0)} MiB zkey=${(report.artifactSizesBytes.zkey / 1024).toFixed(0)} KiB`,
 );
 
-// snarkjs pozostawia otwarte watki robocze krzywej.
+// snarkjs leaves the curve worker threads open.
 process.exit(0);

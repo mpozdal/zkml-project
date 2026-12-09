@@ -14,16 +14,16 @@ interface IVerifierP {
 }
 
 /**
- * @dev WARIANT DO POMIARU GAZU (pkt 8): kopia CreditRegistry rozniaca sie wylacznie
- *      ukladem struktury CreditApplication. Sluzy do zmierzenia (a nie
- *      oszacowania) efektu upakowania rekordu w szczelinach pamieci.
+ * @dev GAS BENCHMARK VARIANT (item 8): a copy of CreditRegistry that differs only in
+ *      the layout of the CreditApplication struct. It measures (rather than
+ *      estimates) the effect of packing the record into storage slots.
  */
 contract CreditRegistryPacked is Ownable, Pausable {
     IVerifierP public immutable verifier;
 
-    // Upakowanie: isApproved, exists i timestamp (uint64) w jednej
-    // szczelinie (1 + 1 + 8 bajtow), proofHash w drugiej. Wersja
-    // nieupakowana zajmuje 4 szczeliny.
+    // Packing: isApproved, exists and timestamp (uint64) share one slot
+    // (1 + 1 + 8 bytes), proofHash takes the second. The unpacked version
+    // uses 4 slots.
     struct CreditApplication {
         bool isApproved;
         bool exists;

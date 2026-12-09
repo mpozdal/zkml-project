@@ -22,16 +22,16 @@ export default defineConfig({
 				enabled: true,
 				runs: 200,
 			},
-			// Jawnie: domyslny cel solc 0.8.29. Wykonanie (hardfork sieci) jest
-			// ustawiane osobno w networks.default.
+			// Explicit: the default target of solc 0.8.29. Execution (the network
+			// hardfork) is set separately in networks.default.
 			evmVersion: 'cancun',
 		},
 	},
 	networks: {
-		// Siec lokalna uzywana przez testy i pomiary gazu. Hardfork ustawiony
-		// jawnie, bo koszt gazu zalezy od harmonogramu oplat danej wersji EVM.
-		// Domyslnie Osaka (biezacy hardfork sieci glownej Ethereum); zmienna
-		// GAS_HARDFORK pozwala powtorzyc pomiar np. dla 'prague'.
+		// Local network used by the tests and gas measurements. The hardfork is
+		// set explicitly because gas costs depend on the fee schedule of the EVM
+		// version. Default: Osaka (the current Ethereum mainnet hardfork);
+		// GAS_HARDFORK repeats the measurement, e.g. for 'prague'.
 		default: {
 			type: 'edr-simulated',
 			hardfork: process.env.GAS_HARDFORK ?? 'osaka',

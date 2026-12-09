@@ -52,7 +52,7 @@ export function computeFixedPointScore(features: number[], config: ModelConfig):
 
 export function predictDecision(rawFeatures: number[], config: ModelConfig): 0 | 1 {
   const features = toFixedPointFeatures(rawFeatures, config);
-  // Ten sam prog co w obwodzie (GreaterEqThan): score >= 0 oznacza zgode.
+  // Same threshold as the circuit (GreaterEqThan): score >= 0 means approval.
   return computeFixedPointScore(features, config) >= 0 ? 1 : 0;
 }
 

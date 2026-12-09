@@ -4,33 +4,32 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// Wersja 3 obwodu klasyfikatora: wersja 2 + powiazanie dowodu z nadawca.
+// Classifier circuit, version 3: version 2 + binding the proof to the sender.
 //
-// W wersjach 1 i 2 dowod nie zawiera informacji o tym, kto moze go
-// przedlozyc, wiec dowolny obserwator puli transakcji moze uprzedzic
-// wnioskodawce (front-running) i zakotwiczyc jego decyzje pod wlasnym
-// adresem. Wersja 3 dodaje adres wnioskodawcy jako drugi sygnal publiczny.
-// CreditRegistryV3 porownuje go z msg.sender, a weryfikator Groth16 wiaze go
-// z dowodem przez skladnik IC klucza weryfikujacego.
+// In versions 1 and 2 the proof says nothing about who may submit it, so any
+// mempool observer can front-run the applicant and anchor the decision under
+// their own address. Version 3 adds the applicant address as a second public
+// signal. CreditRegistryV3 compares it with msg.sender, and the Groth16
+// verifier binds it to the proof through the IC term of the verification key.
 //
-// Sygnal applicant nie uczestniczy w rachunku modelu, dlatego jest wiazany
-// ograniczeniem kwadratowym applicantSq <== applicant * applicant. Bez niego
-// sygnal nie wystepowalby w zadnym ograniczeniu i optymalizator kompilatora
-// moglby go pominac, a dowod nie bylby trwale zwiazany z jego wartoscia.
+// The applicant signal takes no part in the model computation, so it is tied
+// in by the quadratic constraint applicantSq <== applicant * applicant.
+// Without it the signal would appear in no constraint, the compiler's
+// optimizer could drop it, and the proof would not commit to its value.
 //
-// Kolejnosc sygnalow publicznych (snarkjs): [y, applicant].
+// Public signal order (snarkjs): [y, applicant].
 // ===========================================================================
 
 template CreditClassifierV3() {
 
     signal input x[4];
-    signal input applicant;   // adres wnioskodawcy jako liczba (uint160)
+    signal input applicant;   // applicant address as a number (uint160)
     signal output y;
 
-    // --- POWIAZANIE Z NADAWCA: ograniczenie kwadratowe na applicant ---
+    // --- SENDER BINDING: quadratic constraint on applicant ---
     signal applicantSq;
     applicantSq <== applicant * applicant;
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------
 
     var w[4] = [-269, -242, -189, 360];
     var b = 906;
@@ -75,9 +74,9 @@ template CreditClassifierV3() {
         absRem[i]  <-- absProd[i] % SCALE;
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
-        // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
-        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
-        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        // --- FIX: unique decomposition into quotient and remainder ---
+        // LessThan assumes n-bit inputs. Without this decomposition a
+        // "negative" remainder (p - k) passes the comparison.
         remBits[i] = Num2Bits(10);
         remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
@@ -102,8 +101,8 @@ template CreditClassifierV3() {
         score[i + 1] <== score[i] + quotients[i];
     }
 
-    // |score| < 2^32 (wyprowadzenie w punkcie 3.2.3), wiec przesuniecie
-    // o 2^43 z zapasem gwarantuje nieujemnosc argumentu komparatora.
+    // |score| < 2^32 (derived in Section 3.2.3 of the thesis), so a shift
+    // by 2^43 keeps the comparator argument non-negative with ample margin.
     signal shiftedScore;
     shiftedScore <== score[4] + (1 << 43);
 

@@ -4,22 +4,22 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// ARTEFAKT BADAWCZY (scenariusz III wobec v3): ten sam atak co w
-// attack-witness/credit_classifier_forged.circom. Uklad ograniczen jest
-// identyczny z v3, rozni sie wylacznie przypisaniami <--. Ograniczenie
-// zakresu reszty (LessThan) sprawia, ze generacja swiadka konczy sie bledem.
+// RESEARCH ARTIFACT (scenario III against v3): the same attack as in
+// attack-witness/credit_classifier_forged.circom. The constraint system is
+// identical to v3; only the <-- assignments differ. The remainder range check
+// (LessThan) makes witness generation fail.
 // ===========================================================================
 
 template CreditClassifierV3Forged(FORGE) {
 
     signal input x[4];
-    signal input applicant;   // adres wnioskodawcy jako liczba (uint160)
+    signal input applicant;   // applicant address as a number (uint160)
     signal output y;
 
-    // --- POWIAZANIE Z NADAWCA: ograniczenie kwadratowe na applicant ---
+    // --- SENDER BINDING: quadratic constraint on applicant ---
     signal applicantSq;
     applicantSq <== applicant * applicant;
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------
 
     var w[4] = [-269, -242, -189, 360];
     var b = 906;
@@ -69,9 +69,9 @@ template CreditClassifierV3Forged(FORGE) {
         }
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
-        // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
-        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
-        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        // --- FIX: unique decomposition into quotient and remainder ---
+        // LessThan assumes n-bit inputs. Without this decomposition a
+        // "negative" remainder (p - k) passes the comparison.
         remBits[i] = Num2Bits(10);
         remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
@@ -96,8 +96,8 @@ template CreditClassifierV3Forged(FORGE) {
         score[i + 1] <== score[i] + quotients[i];
     }
 
-    // |score| < 2^32 (wyprowadzenie w punkcie 3.2.3), wiec przesuniecie
-    // o 2^43 z zapasem gwarantuje nieujemnosc argumentu komparatora.
+    // |score| < 2^32 (derived in Section 3.2.3 of the thesis), so a shift
+    // by 2^43 keeps the comparator argument non-negative with ample margin.
     signal shiftedScore;
     shiftedScore <== score[4] + (1 << 43);
 

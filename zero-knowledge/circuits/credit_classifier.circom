@@ -78,8 +78,8 @@ template CreditClassifier() {
     // SIGN CHECK (score >= 0)
     // -----------------------------
     // |score| <= |b| + sum(ceil(2^31 * |w[i]| / SCALE)) < 3.2 * 10^9 < 2^32
-    // (wyprowadzenie w punkcie 3.2.3 pracy). Dodajemy 2^43, co daje 11 bitow
-    // zapasu i gwarantuje nieujemnosc argumentu komparatora.
+    // (derived in Section 3.2.3 of the thesis). Adding 2^43 leaves 11 bits of
+    // margin and keeps the comparator argument non-negative.
     signal shiftedScore;
     shiftedScore <== score[4] + (1 << 43);
 
@@ -93,5 +93,5 @@ template CreditClassifier() {
 // -----------------------------
 // MAIN COMPONENT DECLARATION
 // -----------------------------
-// Wejścia 'x' pozostają prywatne, wyjście 'y' jest automatycznie publiczne.
+// Inputs 'x' stay private; output 'y' is public by default.
 component main = CreditClassifier();

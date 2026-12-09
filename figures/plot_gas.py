@@ -52,7 +52,7 @@ def main() -> None:
     fit = data["plainCostModel"]
     a, b = fit["fixedCost"], fit["gasPerFeature"]
 
-    direct = [m[f"bezposredni rachunek, n = {n}"] for n in FEATURES]
+    direct = [m[f"direct evaluation, n = {n}"] for n in FEATURES]
     zk_v1 = data["perVersion"]["v1"]["groth16"]["approve"]
     zk_v3 = data["perVersion"]["v3"]["groth16"]["approve"]
     n_v1 = (zk_v1 - a) / b

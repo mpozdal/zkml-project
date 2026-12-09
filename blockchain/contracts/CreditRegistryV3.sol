@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 
-/// @dev Weryfikator obwodu v3: sygnaly publiczne [y, applicant].
+/// @dev Verifier for circuit v3: public signals [y, applicant].
 interface IVerifierV3 {
     function verifyProof(
         uint[2] calldata proofA,
@@ -15,15 +15,15 @@ interface IVerifierV3 {
 }
 
 /**
- * @dev Rejestr dla obwodu v3. Rozni sie od CreditRegistry wylacznie tym, ze
- *      dowod niesie adres wnioskodawcy jako drugi sygnal publiczny, a kontrakt
- *      przyjmuje go tylko od tego adresu. Zamyka to scenariusz V
- *      (front-running): napastnik, ktory przechwyci dowod z puli transakcji,
- *      nie moze go przedlozyc z wlasnego konta, a zmiana sygnalu applicant
- *      na wlasny adres uniewaznia dowod.
+ * @dev Registry for circuit v3. It differs from CreditRegistry only in that
+ *      the proof carries the applicant address as a second public signal and
+ *      the contract accepts it only from that address. This closes scenario V
+ *      (front-running): an attacker who captures the proof from the mempool
+ *      cannot submit it from their own account, and replacing the applicant
+ *      signal with their own address invalidates the proof.
  *
- *      Struktura rekordu jest celowo taka sama jak w CreditRegistry, aby
- *      roznica kosztu gazu wynikala tylko z powiazania z nadawca.
+ *      The record layout is deliberately the same as in CreditRegistry, so
+ *      that the gas difference comes only from the sender binding.
  */
 contract CreditRegistryV3 is Ownable, Pausable {
     IVerifierV3 public immutable verifier;
