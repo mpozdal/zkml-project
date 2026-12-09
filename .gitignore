@@ -68,3 +68,7 @@ zero-knowledge/scaling/circuits/
 zero-knowledge/scaling/build/
 zero-knowledge/scaling/keys/
 figures/.venv/
+
+# Pkt 12: BLS12-381 (ceremonia lokalna i artefakty kompilacji)
+zero-knowledge/bls12381/build/
+zero-knowledge/bls12381/keys/

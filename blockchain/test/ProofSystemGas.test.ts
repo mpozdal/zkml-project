@@ -27,12 +27,14 @@ const REPORT = resolve(
 	HARDFORK === 'osaka' ? '../proof-system-gas.json' : `../proof-system-gas-${HARDFORK}.json`,
 );
 
-type System = 'groth16' | 'plonk' | 'fflonk';
+type System = 'groth16' | 'plonk' | 'fflonk' | 'bls12381';
 
 const CONTRACTS: Record<System, string> = {
 	groth16: 'Groth16VerifierV3',
 	plonk: 'PlonkVerifier',
 	fflonk: 'FflonkVerifier',
+	// Pkt 12: Groth16 na BLS12-381 (prekompilaty EIP-2537), weryfikator z bls12381/gen-verifier.mjs.
+	bls12381: 'Groth16VerifierBLS12381V3',
 };
 
 /**
@@ -42,6 +44,12 @@ const CONTRACTS: Record<System, string> = {
  * zostawia otwarte watki robocze krzywej i blokuje zakonczenie procesu.
  */
 function callArgs(system: System, name: 'honest' | 'victim'): unknown[] {
+	if (system === 'bls12381') {
+		const c = JSON.parse(
+			readFileSync(resolve(ZK, `bls12381/calldata_${name}.json`), 'utf8'),
+		) as { a: Hex; b: Hex; c: Hex; pub: string[] };
+		return [c.a, c.b, c.c, c.pub.map(BigInt)];
+	}
 	const text = readFileSync(resolve(ZK, `proof-systems/calldata_${system}_${name}.txt`), 'utf8');
 	const words = text.match(/0x[0-9a-fA-F]+/g) ?? [];
 	const big = (v: string) => BigInt(v);
@@ -110,6 +118,14 @@ describe(`Pkt 7: Groth16 / Plonk / fflonk, obwod v3 (hardfork ${HARDFORK}, ${RUN
 					const ok = await publicClient.readContract({ address, abi, functionName: 'verifyProof', args });
 					expect(ok, `${system} ${name}: weryfikator odrzucil poprawny dowod`).to.equal(true);
 
+					// Kontrola negatywna: zmieniony adres wnioskodawcy (drugi sygnal publiczny) musi byc odrzucony.
+					const pubIdx = args.length - 1;
+					const wrongPub = [...(args[pubIdx] as bigint[])];
+					wrongPub[1] += 1n;
+					const tampered = [...args.slice(0, pubIdx), wrongPub];
+					const bad = await publicClient.readContract({ address, abi, functionName: 'verifyProof', args: tampered });
+					expect(bad, `${system} ${name}: weryfikator przyjal zmieniony sygnal publiczny`).to.equal(false);
+
 					const data = encodeFunctionData({ abi, functionName: 'verifyProof', args });
 					const hash = await sender.sendTransaction({ to: address, data });
 					const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -142,7 +158,9 @@ describe(`Pkt 7: Groth16 / Plonk / fflonk, obwod v3 (hardfork ${HARDFORK}, ${RUN
 			systems: report,
 			note:
 				'Bezposrednie wywolanie verifyProof jako transakcja. execution = gasUsed - 21000 - calldata ' +
-				'(4/16 gazu za bajt zerowy/niezerowy). Weryfikatory wygenerowane przez snarkjs.',
+				'(4/16 gazu za bajt zerowy/niezerowy). Weryfikatory BN254 wygenerowane przez snarkjs; ' +
+				'bls12381: Groth16 na BLS12-381 (EIP-2537), weryfikator z zero-knowledge/bls12381/gen-verifier.mjs, ' +
+				'klucze z lokalnej ceremonii 2^12 (bls12381/keys).',
 		};
 		writeFileSync(REPORT, `${JSON.stringify(out, null, 2)}\n`, 'utf8');
 		console.log(`\n${JSON.stringify(report, null, 2)}`);

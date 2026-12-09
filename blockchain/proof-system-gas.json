@@ -37,7 +37,18 @@
       "calldata victim": 12824,
       "execution victim": 180443,
       "calldataBytes victim": 836
+    },
+    "bls12381": {
+      "deployment": 651792,
+      "tx honest": 223709,
+      "calldata honest": 8080,
+      "execution honest": 194629,
+      "calldataBytes honest": 772,
+      "tx victim": 223697,
+      "calldata victim": 8068,
+      "execution victim": 194629,
+      "calldataBytes victim": 772
     }
   },
-  "note": "Bezposrednie wywolanie verifyProof jako transakcja. execution = gasUsed - 21000 - calldata (4/16 gazu za bajt zerowy/niezerowy). Weryfikatory wygenerowane przez snarkjs."
+  "note": "Bezposrednie wywolanie verifyProof jako transakcja. execution = gasUsed - 21000 - calldata (4/16 gazu za bajt zerowy/niezerowy). Weryfikatory BN254 wygenerowane przez snarkjs; bls12381: Groth16 na BLS12-381 (EIP-2537), weryfikator z zero-knowledge/bls12381/gen-verifier.mjs, klucze z lokalnej ceremonii 2^12 (bls12381/keys)."
 }
