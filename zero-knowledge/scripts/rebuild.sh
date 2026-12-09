@@ -66,6 +66,13 @@ $SNARKJS zkey export solidityverifier keys/credit_classifier_v2_0001.zkey "$CONT
 sed -i.bak 's/contract Groth16Verifier /contract Groth16VerifierV2 /' "$CONTRACTS/VerifierV2.sol"
 rm -f "$CONTRACTS/VerifierV2.sol.bak"
 
+log "v2: dowody do pomiaru gazu (odmowa i zgoda)"
+mkdir -p attack-v2
+V2_WASM=build/v2/credit_classifier_v2_js/credit_classifier_v2.wasm
+V2_ZKEY=keys/credit_classifier_v2_0001.zkey
+prove $V2_WASM $V2_ZKEY attack/input.json attack-v2/proof_honest.json attack-v2/public_honest.json
+prove $V2_WASM $V2_ZKEY build/input.json attack-v2/proof_victim.json attack-v2/public_victim.json
+
 # ------------------------------------- Scenariusze I, II, IV, V (attack/)
 log "attack: dowod uczciwy (y = 0) i dowod ofiary (y = 1)"
 circom circuits/credit_classifier.circom --r1cs --wasm $LIB -o attack
@@ -196,6 +203,7 @@ echo "v3 odrzuca swiadka z ujemna reszta - zgodnie z oczekiwaniem"
 log "sygnaly publiczne"
 for f in build/public.json attack/public_honest.json attack/public_tampered.json \
 	attack/public_victim.json attack/forged_public.json \
+	attack-v2/public_honest.json attack-v2/public_victim.json \
 	attack-v3/public_honest.json attack-v3/public_victim.json attack-v3/public_tampered.json; do
 	printf '%-32s %s\n' "$f" "$(tr -d ' \n' <"$f")"
 done
