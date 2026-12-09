@@ -168,6 +168,7 @@ All commands run from the repository root unless noted. Measurements were taken 
 | Security scenarios I–V (v1, v2, v3) | `cd blockchain && npx hardhat test` | test log |
 | Gas: Groth16 vs. mock vs. direct evaluation, v1–v3, packed record (8 runs, Osaka) | `cd blockchain && npx hardhat test test/GasBenchmark.test.ts` (`GAS_HARDFORK=prague` to compare) | `blockchain/gas-benchmark.json` |
 | Gas: Groth16 vs. Plonk vs. fflonk (v3) | `cd zero-knowledge && bash scripts/proof-systems.sh`, then `cd blockchain && npx hardhat test test/ProofSystemGas.test.ts` | `blockchain/proof-system-gas.json` |
+| Gas: Groth16 on BLS12-381 (EIP-2537) vs. BN254 (v3) | `cd zero-knowledge && bash bls12381/build.sh`, then `cd blockchain && npx hardhat test test/ProofSystemGas.test.ts` | `blockchain/proof-system-gas.json` (`bls12381`) |
 | Circomspect / Picus | `cd zero-knowledge && bash analysis/run-analyzers.sh` | `zero-knowledge/analysis/results/` |
 | Prover scaling, n = 4…150 (Node.js) | `cd zero-knowledge && bash scaling/run.sh` | `zero-knowledge/scaling/results/node_n*.json` |
 | Prover scaling in a browser | `cd zero-knowledge && node scaling/browser/server.mjs`, open `http://127.0.0.1:8787/scaling/browser/` | `zero-knowledge/scaling/results/browser_*.json` |
