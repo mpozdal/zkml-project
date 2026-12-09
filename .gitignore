@@ -62,3 +62,8 @@ tools/
 zero-knowledge/analysis/out/
 zero-knowledge/analysis/circuits/
 zero-knowledge/proof-systems/*.zkey
+
+# Pkt 6: artefakty generowane przez zero-knowledge/scaling/run.sh
+zero-knowledge/scaling/circuits/
+zero-knowledge/scaling/build/
+zero-knowledge/scaling/keys/
