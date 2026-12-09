@@ -61,3 +61,4 @@ tools/
 # Wyniki posrednie analizy obwodow (odtwarzane przez analysis/run-analyzers.sh)
 zero-knowledge/analysis/out/
 zero-knowledge/analysis/circuits/
+zero-knowledge/proof-systems/*.zkey
