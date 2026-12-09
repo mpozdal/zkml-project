@@ -18,8 +18,8 @@
         "approve": 186297
       },
       "breakEvenFeatures": {
-        "deny": 150,
-        "approve": 165
+        "deny": 149.5,
+        "approve": 164.3
       }
     },
     "v2": {
@@ -36,8 +36,8 @@
         "approve": 186297
       },
       "breakEvenFeatures": {
-        "deny": 150,
-        "approve": 165
+        "deny": 149.5,
+        "approve": 164.3
       }
     },
     "v3": {
@@ -54,14 +54,68 @@
         "approve": 192922
       },
       "breakEvenFeatures": {
-        "deny": 155,
-        "approve": 170
+        "deny": 154.8,
+        "approve": 169.6
       }
+    },
+    "v1-packed": {
+      "groth16": {
+        "deny": 291096,
+        "approve": 291132
+      },
+      "mock": {
+        "deny": 104799,
+        "approve": 104835
+      },
+      "verification": {
+        "deny": 186297,
+        "approve": 186297
+      },
+      "breakEvenFeatures": {
+        "deny": 164.3,
+        "approve": 164.3
+      }
+    },
+    "v3-packed": {
+      "groth16": {
+        "deny": 298280,
+        "approve": 298304
+      },
+      "mock": {
+        "deny": 105358,
+        "approve": 105382
+      },
+      "verification": {
+        "deny": 192922,
+        "approve": 192922
+      },
+      "breakEvenFeatures": {
+        "deny": 169.6,
+        "approve": 169.6
+      }
+    }
+  },
+  "packingSavings": {
+    "v1": {
+      "Groth16, odmowa (y = 0)": 23729,
+      "Groth16, zgoda (y = 1)": 43629,
+      "makieta, odmowa (y = 0)": 23729,
+      "makieta, zgoda (y = 1)": 43629
+    },
+    "v3": {
+      "Groth16, odmowa (y = 0)": 23729,
+      "Groth16, zgoda (y = 1)": 43629,
+      "makieta, odmowa (y = 0)": 23729,
+      "makieta, zgoda (y = 1)": 43629
     }
   },
   "plainCostModel": {
     "gasPerFeature": 1346,
     "fixedCost": 113603
+  },
+  "plainPackedCostModel": {
+    "gasPerFeature": 1346,
+    "fixedCost": 69974
   },
   "measurements": {
     "v1 Groth16, odmowa (y = 0)": 314825,
@@ -76,11 +130,24 @@
     "v3 Groth16, zgoda (y = 1)": 341933,
     "v3 makieta, odmowa (y = 0)": 129087,
     "v3 makieta, zgoda (y = 1)": 149011,
+    "v1-packed Groth16, odmowa (y = 0)": 291096,
+    "v1-packed Groth16, zgoda (y = 1)": 291132,
+    "v1-packed makieta, odmowa (y = 0)": 104799,
+    "v1-packed makieta, zgoda (y = 1)": 104835,
+    "v3-packed Groth16, odmowa (y = 0)": 298280,
+    "v3-packed Groth16, zgoda (y = 1)": 298304,
+    "v3-packed makieta, odmowa (y = 0)": 105358,
+    "v3-packed makieta, zgoda (y = 1)": 105382,
     "bezposredni rachunek, n = 4": 118989,
     "bezposredni rachunek, n = 8": 124373,
     "bezposredni rachunek, n = 16": 135142,
     "bezposredni rachunek, n = 32": 156680,
-    "bezposredni rachunek, n = 64": 199760
+    "bezposredni rachunek, n = 64": 199760,
+    "bezposredni rachunek (packed), n = 4": 75360,
+    "bezposredni rachunek (packed), n = 8": 80744,
+    "bezposredni rachunek (packed), n = 16": 91513,
+    "bezposredni rachunek (packed), n = 32": 113051,
+    "bezposredni rachunek (packed), n = 64": 156131
   },
   "samples": {
     "v1 Groth16, odmowa (y = 0)": [
@@ -203,6 +270,86 @@
       149011,
       149011
     ],
+    "v1-packed Groth16, odmowa (y = 0)": [
+      291096,
+      291096,
+      291096,
+      291096,
+      291096,
+      291096,
+      291096,
+      291096
+    ],
+    "v1-packed Groth16, zgoda (y = 1)": [
+      291132,
+      291132,
+      291132,
+      291132,
+      291132,
+      291132,
+      291132,
+      291132
+    ],
+    "v1-packed makieta, odmowa (y = 0)": [
+      104799,
+      104799,
+      104799,
+      104799,
+      104799,
+      104799,
+      104799,
+      104799
+    ],
+    "v1-packed makieta, zgoda (y = 1)": [
+      104835,
+      104835,
+      104835,
+      104835,
+      104835,
+      104835,
+      104835,
+      104835
+    ],
+    "v3-packed Groth16, odmowa (y = 0)": [
+      298280,
+      298280,
+      298280,
+      298280,
+      298280,
+      298280,
+      298280,
+      298280
+    ],
+    "v3-packed Groth16, zgoda (y = 1)": [
+      298304,
+      298304,
+      298304,
+      298304,
+      298304,
+      298304,
+      298304,
+      298304
+    ],
+    "v3-packed makieta, odmowa (y = 0)": [
+      105358,
+      105358,
+      105358,
+      105358,
+      105358,
+      105358,
+      105358,
+      105358
+    ],
+    "v3-packed makieta, zgoda (y = 1)": [
+      105382,
+      105382,
+      105382,
+      105382,
+      105382,
+      105382,
+      105382,
+      105382
+    ],
     "bezposredni rachunek, n = 4": [
       118989,
       118989,
@@ -252,7 +399,57 @@
       199760,
       199760,
       199760
+    ],
+    "bezposredni rachunek (packed), n = 4": [
+      75360,
+      75360,
+      75360,
+      75360,
+      75360,
+      75360,
+      75360,
+      75360
+    ],
+    "bezposredni rachunek (packed), n = 8": [
+      80744,
+      80744,
+      80744,
+      80744,
+      80744,
+      80744,
+      80744,
+      80744
+    ],
+    "bezposredni rachunek (packed), n = 16": [
+      91513,
+      91513,
+      91513,
+      91513,
+      91513,
+      91513,
+      91513,
+      91513
+    ],
+    "bezposredni rachunek (packed), n = 32": [
+      113051,
+      113051,
+      113051,
+      113051,
+      113051,
+      113051,
+      113051,
+      113051
+    ],
+    "bezposredni rachunek (packed), n = 64": [
+      156131,
+      156131,
+      156131,
+      156131,
+      156131,
+      156131,
+      156131,
+      156131
     ]
   },
-  "note": "Pomiar w emulatorze Hardhat (EDR). Kazdy pomiar powtorzony na swiezej sieci; wszystkie powtorzenia identyczne. Koszt wariantu bezposredniego zawiera koszt danych wywolania rosnacy z liczba cech oraz skrot wejscia jako kotwice audytowa."
+  "note": "Pomiar w emulatorze Hardhat (EDR). Kazdy pomiar powtorzony na swiezej sieci; wszystkie powtorzenia identyczne. Koszt wariantu bezposredniego zawiera koszt danych wywolania rosnacy z liczba cech oraz skrot wejscia jako kotwice audytowa. Prog oplacalnosci liczony wzgledem wariantu bezposredniego o tym samym ukladzie rekordu."
 }
