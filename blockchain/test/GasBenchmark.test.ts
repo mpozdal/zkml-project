@@ -3,30 +3,36 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect } from 'chai';
-import { network } from 'hardhat';
+import hre, { network } from 'hardhat';
 
 // ===========================================================================
-// Pomiar kosztu gazu dla hipotezy H2.
+// Pomiar kosztu gazu (hipoteza H2, scenariusze VI i VII artykulu).
 //
-// Mierzone sa trzy rzeczy:
-//   1. Pelny zapis decyzji z PRAWDZIWYM weryfikatorem Groth16.
-//   2. Ten sam zapis z makieta weryfikatora - daje koszt samej warstwy
-//      zapisu, a roznica wzgledem punktu 1 daje koszt weryfikacji dowodu.
-//   3. Zapis decyzji przez kontrakt liczacy model bezposrednio w lancuchu,
-//      dla rosnacej liczby cech - daje krzywa kosztu w funkcji n.
+// Dla kazdej wersji obwodu (v1, v2, v3) mierzone sa:
+//   1. pelny zapis decyzji z PRAWDZIWYM weryfikatorem Groth16,
+//   2. ten sam zapis z makieta weryfikatora (koszt samej warstwy rejestru);
+//      roznica 1 - 2 to koszt weryfikacji dowodu,
+// oraz zapis decyzji liczonej bezposrednio w lancuchu (PlainScoring) dla
+// rosnacej liczby cech.
 //
-// Wynik zapisywany jest do pliku gas-benchmark.json, ktory stanowi zalacznik
-// do rozdzialu 5 pracy.
+// Kazdy pomiar powtarzany jest GAS_RUNS razy (domyslnie 8), za kazdym razem
+// na swiezej sieci; test wymaga, by wszystkie powtorzenia daly identyczny
+// wynik. Dowody sa wczytywane z wersjonowanych plikow, bo koszt danych
+// wywolania zalezy od bajtow dowodu.
 // ===========================================================================
 
-const ARTIFACTS = resolve(
-	dirname(fileURLToPath(import.meta.url)),
-	'../../zero-knowledge/attack',
-);
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ZK = resolve(HERE, '../../zero-knowledge');
+
+const RUNS = Number(process.env.GAS_RUNS ?? 8);
+const FEATURE_COUNTS = [4, 8, 16, 32, 64];
+
+const HARDFORK =
+	(hre.config.networks.default as { hardfork?: string }).hardfork ?? 'unknown';
 
 const REPORT = resolve(
-	dirname(fileURLToPath(import.meta.url)),
-	'../gas-benchmark.json',
+	HERE,
+	HARDFORK === 'osaka' ? '../gas-benchmark.json' : `../gas-benchmark-${HARDFORK}.json`,
 );
 
 interface SnarkProof {
@@ -35,11 +41,27 @@ interface SnarkProof {
 	pi_c: [string, string, string];
 }
 
-function load<T>(fileName: string): T {
-	return JSON.parse(readFileSync(resolve(ARTIFACTS, fileName), 'utf8')) as T;
+interface Variant {
+	version: 'v1' | 'v2' | 'v3';
+	verifier: string;
+	mock: string;
+	registry: string;
+	artifacts: string;
 }
 
-function toSolidityArgs(proof: SnarkProof) {
+const VARIANTS: Variant[] = [
+	{ version: 'v1', verifier: 'Groth16Verifier', mock: 'MockVerifier', registry: 'CreditRegistry', artifacts: 'attack' },
+	{ version: 'v2', verifier: 'Groth16VerifierV2', mock: 'MockVerifier', registry: 'CreditRegistry', artifacts: 'attack-v2' },
+	{ version: 'v3', verifier: 'Groth16VerifierV3', mock: 'MockVerifierV3', registry: 'CreditRegistryV3', artifacts: 'attack-v3' },
+];
+
+function load<T>(dir: string, fileName: string): T {
+	return JSON.parse(readFileSync(resolve(ZK, dir, fileName), 'utf8')) as T;
+}
+
+function loadProof(dir: string, name: 'honest' | 'victim') {
+	const proof = load<SnarkProof>(dir, `proof_${name}.json`);
+	const signals = load<string[]>(dir, `public_${name}.json`).map(BigInt);
 	return {
 		a: [BigInt(proof.pi_a[0]), BigInt(proof.pi_a[1])] as [bigint, bigint],
 		b: [
@@ -47,177 +69,141 @@ function toSolidityArgs(proof: SnarkProof) {
 			[BigInt(proof.pi_b[1][1]), BigInt(proof.pi_b[1][0])],
 		] as [[bigint, bigint], [bigint, bigint]],
 		c: [BigInt(proof.pi_c[0]), BigInt(proof.pi_c[1])] as [bigint, bigint],
+		signals,
 	};
 }
 
-const FEATURE_COUNTS = [4, 8, 16, 32, 64];
-
-const measurements: Record<string, number> = {};
+/** Wszystkie powtorzenia pomiaru, etykieta -> lista wartosci. */
+const samples: Record<string, number[]> = {};
 
 function record(label: string, gas: bigint): void {
-	measurements[label] = Number(gas);
-	console.log(`\n      ${label.padEnd(46)} ${gas.toString().padStart(9)} gazu`);
+	(samples[label] ??= []).push(Number(gas));
 }
 
-describe('Pomiar gazu: wariant z dowodem wobec wariantu bezposredniego', function () {
-	const honestProof = toSolidityArgs(load<SnarkProof>('proof_honest.json'));
-	const honestSignals = load<string[]>('public_honest.json');
+/** Jedna wartosc pomiaru; rzuca, jesli powtorzenia sie roznia. */
+function value(label: string): number {
+	const values = samples[label];
+	expect(values, `brak pomiaru: ${label}`).to.not.equal(undefined);
+	expect(values.length).to.equal(RUNS);
+	expect(new Set(values).size, `${label}: rozne wyniki ${values.join(', ')}`).to.equal(1);
+	return values[0];
+}
 
-	const victimProof = toSolidityArgs(load<SnarkProof>('proof_victim.json'));
-	const victimSignals = load<string[]>('public_victim.json');
+async function anchorBoth(variant: Variant, useMock: boolean, label: string): Promise<void> {
+	const { viem } = await network.create();
+	const publicClient = await viem.getPublicClient();
+	// Konto nr 1: z jego adresem sa zwiazane dowody v3.
+	const [, applicant] = await viem.getWalletClients();
 
-	it('zapis decyzji z prawdziwym weryfikatorem Groth16', async function () {
-		const { viem } = await network.create();
-		const publicClient = await viem.getPublicClient();
-		const [, applicant] = await viem.getWalletClients();
+	const verifier = await viem.deployContract(useMock ? variant.mock : variant.verifier);
+	const registry = await viem.deployContract(variant.registry, [verifier.address]);
 
-		const verifier = await viem.deployContract('Groth16Verifier');
-		const registry = await viem.deployContract('CreditRegistry', [
-			verifier.address,
-		]);
-
-		// Odmowa (y = 0): pole isApproved pozostaje zerem.
-		const denyHash = await registry.write.anchorCreditDecision(
-			[1n, honestProof.a, honestProof.b, honestProof.c, [BigInt(honestSignals[0])]],
+	for (const [id, name, decision] of [
+		[1n, 'honest', 'odmowa (y = 0)'],
+		[2n, 'victim', 'zgoda (y = 1)'],
+	] as const) {
+		const p = loadProof(variant.artifacts, name);
+		const hash = await registry.write.anchorCreditDecision(
+			[id, p.a, p.b, p.c, p.signals],
 			{ account: applicant.account },
 		);
-		const denyReceipt = await publicClient.waitForTransactionReceipt({
-			hash: denyHash,
+		const receipt = await publicClient.waitForTransactionReceipt({ hash });
+		expect(receipt.status).to.equal('success');
+		record(`${variant.version} ${label}, ${decision}`, receipt.gasUsed);
+	}
+}
+
+describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
+	for (const variant of VARIANTS) {
+		it(`${variant.version}: zapis z weryfikatorem Groth16 i z makieta`, async function () {
+			for (let run = 0; run < RUNS; run += 1) {
+				await anchorBoth(variant, false, 'Groth16');
+				await anchorBoth(variant, true, 'makieta');
+			}
+			for (const label of Object.keys(samples).filter((l) => l.startsWith(variant.version))) {
+				value(label);
+			}
 		});
-		record('Groth16, decyzja odmowna (y = 0)', denyReceipt.gasUsed);
+	}
 
-		// Zgoda (y = 1): dodatkowy zapis niezerowej wartosci do szczeliny.
-		const approveHash = await registry.write.anchorCreditDecision(
-			[2n, victimProof.a, victimProof.b, victimProof.c, [BigInt(victimSignals[0])]],
-			{ account: applicant.account },
-		);
-		const approveReceipt = await publicClient.waitForTransactionReceipt({
-			hash: approveHash,
-		});
-		record('Groth16, decyzja pozytywna (y = 1)', approveReceipt.gasUsed);
+	it('bezposredni rachunek w lancuchu dla rosnacej liczby cech', async function () {
+		for (let run = 0; run < RUNS; run += 1) {
+			const { viem } = await network.create();
+			const publicClient = await viem.getPublicClient();
+			const [, applicant] = await viem.getWalletClients();
+			const plain = await viem.deployContract('PlainScoring');
 
-		expect(denyReceipt.gasUsed).to.be.greaterThan(0n);
-	});
-
-	it('zapis decyzji z makieta weryfikatora (sama warstwa zapisu)', async function () {
-		const { viem } = await network.create();
-		const publicClient = await viem.getPublicClient();
-		const [, applicant] = await viem.getWalletClients();
-
-		const mock = await viem.deployContract('MockVerifier');
-		const registry = await viem.deployContract('CreditRegistry', [
-			mock.address,
-		]);
-
-		const denyHash = await registry.write.anchorCreditDecision(
-			[1n, honestProof.a, honestProof.b, honestProof.c, [0n]],
-			{ account: applicant.account },
-		);
-		const denyReceipt = await publicClient.waitForTransactionReceipt({
-			hash: denyHash,
-		});
-		record('makieta, decyzja odmowna (y = 0)', denyReceipt.gasUsed);
-
-		const approveHash = await registry.write.anchorCreditDecision(
-			[2n, victimProof.a, victimProof.b, victimProof.c, [1n]],
-			{ account: applicant.account },
-		);
-		const approveReceipt = await publicClient.waitForTransactionReceipt({
-			hash: approveHash,
-		});
-		record('makieta, decyzja pozytywna (y = 1)', approveReceipt.gasUsed);
-
-		expect(denyReceipt.gasUsed).to.be.greaterThan(0n);
-	});
-
-	it('zapis decyzji liczonej bezposrednio w lancuchu, dla rosnacej liczby cech', async function () {
-		const { viem } = await network.create();
-		const publicClient = await viem.getPublicClient();
-		const [, applicant] = await viem.getWalletClients();
-
-		const plain = await viem.deployContract('PlainScoring');
-
-		// Cechy o jednorodnym znaku i rzedzie wielkosci. Mieszanie liczb
-		// dodatnich i ujemnych zaburzaloby pomiar, bo ujemna liczba int256
-		// ma w danych wywolania 32 bajty niezerowe (16 gazu za bajt), a mala
-		// liczba dodatnia - prawie same bajty zerowe (4 gazu za bajt).
-		for (const n of FEATURE_COUNTS) {
-			const features = Array.from({ length: n }, (_, i) =>
-				BigInt(-240 - (i % 16)),
-			);
-
-			const hash = await plain.write.anchorPlainDecision(
-				[BigInt(n), features],
-				{ account: applicant.account },
-			);
-			const receipt = await publicClient.waitForTransactionReceipt({ hash });
-			record(`bezposredni rachunek, n = ${String(n).padStart(2)} cech`, receipt.gasUsed);
+			// Cechy o jednorodnym znaku i rzedzie wielkosci: koszt danych
+			// wywolania rozroznia bajty zerowe i niezerowe.
+			for (const n of FEATURE_COUNTS) {
+				const features = Array.from({ length: n }, (_, i) => BigInt(-240 - (i % 16)));
+				const hash = await plain.write.anchorPlainDecision([BigInt(n), features], {
+					account: applicant.account,
+				});
+				const receipt = await publicClient.waitForTransactionReceipt({ hash });
+				record(`bezposredni rachunek, n = ${n}`, receipt.gasUsed);
+			}
 		}
-
-		expect(measurements['bezposredni rachunek, n = 64 cech']).to.be.greaterThan(
-			measurements['bezposredni rachunek, n =  4 cech'],
-		);
+		for (const n of FEATURE_COUNTS) {
+			value(`bezposredni rachunek, n = ${n}`);
+		}
 	});
 
 	after(function () {
-		const plainEntries = FEATURE_COUNTS.map((n) => ({
-			n,
-			gas: measurements[
-				`bezposredni rachunek, n = ${String(n).padStart(2)} cech`
-			],
-		})).filter((entry) => typeof entry.gas === 'number');
-
-		let slope: number | null = null;
-		let intercept: number | null = null;
-		let breakEven: number | null = null;
-
-		const zkApprove = measurements['Groth16, decyzja pozytywna (y = 1)'];
-
-		if (plainEntries.length >= 2) {
-			// Regresja liniowa metoda najmniejszych kwadratow na wszystkich
-			// punktach pomiarowych, a nie tylko na skrajnych.
-			const k = plainEntries.length;
-			const sumN = plainEntries.reduce((acc, e) => acc + e.n, 0);
-			const sumG = plainEntries.reduce((acc, e) => acc + e.gas, 0);
-			const sumNN = plainEntries.reduce((acc, e) => acc + e.n * e.n, 0);
-			const sumNG = plainEntries.reduce((acc, e) => acc + e.n * e.gas, 0);
-
-			slope = (k * sumNG - sumN * sumG) / (k * sumNN - sumN * sumN);
-			intercept = (sumG - slope * sumN) / k;
-
-			if (typeof zkApprove === 'number' && slope > 0) {
-				breakEven = Math.ceil((zkApprove - intercept) / slope);
-			}
+		const measurements: Record<string, number> = {};
+		for (const label of Object.keys(samples)) {
+			measurements[label] = samples[label][0];
 		}
 
-		const summary = {
+		// Regresja liniowa (najmniejsze kwadraty) dla wariantu bezposredniego.
+		const points = FEATURE_COUNTS.map((n) => ({ n, gas: measurements[`bezposredni rachunek, n = ${n}`] }));
+		const k = points.length;
+		const sumN = points.reduce((s, p) => s + p.n, 0);
+		const sumG = points.reduce((s, p) => s + p.gas, 0);
+		const sumNN = points.reduce((s, p) => s + p.n * p.n, 0);
+		const sumNG = points.reduce((s, p) => s + p.n * p.gas, 0);
+		const slope = (k * sumNG - sumN * sumG) / (k * sumNN - sumN * sumN);
+		const intercept = (sumG - slope * sumN) / k;
+
+		const perVersion: Record<string, unknown> = {};
+		for (const { version } of VARIANTS) {
+			const g0 = measurements[`${version} Groth16, odmowa (y = 0)`];
+			const g1 = measurements[`${version} Groth16, zgoda (y = 1)`];
+			const m0 = measurements[`${version} makieta, odmowa (y = 0)`];
+			const m1 = measurements[`${version} makieta, zgoda (y = 1)`];
+			perVersion[version] = {
+				groth16: { deny: g0, approve: g1 },
+				mock: { deny: m0, approve: m1 },
+				verification: { deny: g0 - m0, approve: g1 - m1 },
+				breakEvenFeatures: {
+					deny: Math.ceil((g0 - intercept) / slope),
+					approve: Math.ceil((g1 - intercept) / slope),
+				},
+			};
+		}
+
+		const report = {
+			hardfork: HARDFORK,
+			runs: RUNS,
+			identicalAcrossRuns: true,
+			solc: hre.config.solidity.profiles.default.compilers[0].version,
+			perVersion,
+			plainCostModel: { gasPerFeature: Math.round(slope), fixedCost: Math.round(intercept) },
 			measurements,
-			plainCostModel:
-				slope === null
-					? null
-					: {
-							gasPerFeature: Math.round(slope),
-							fixedCost: Math.round(intercept ?? 0),
-						},
-			breakEvenFeatureCount: breakEven,
+			samples,
 			note:
-				'Pomiar w emulatorze Hardhat. Koszt wariantu bezposredniego zawiera ' +
-				'takze koszt danych wywolania rosnacy z liczba cech oraz skrot wejscia ' +
-				'jako kotwice audytowa.',
+				'Pomiar w emulatorze Hardhat (EDR). Kazdy pomiar powtorzony na swiezej sieci; ' +
+				'wszystkie powtorzenia identyczne. Koszt wariantu bezposredniego zawiera koszt ' +
+				'danych wywolania rosnacy z liczba cech oraz skrot wejscia jako kotwice audytowa.',
 		};
 
-		writeFileSync(REPORT, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+		writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 
-		console.log('\n      --- podsumowanie ---');
-		if (slope !== null) {
-			console.log(
-				`      koszt stały wariantu bezposredniego : ${Math.round(intercept ?? 0)} gazu`,
-			);
-			console.log(`      koszt jednej cechy                  : ${Math.round(slope)} gazu`);
+		console.log(`\n      hardfork ${HARDFORK}, ${RUNS} powtorzen, wszystkie identyczne`);
+		for (const [label, gas] of Object.entries(measurements)) {
+			console.log(`      ${label.padEnd(40)} ${String(gas).padStart(9)}`);
 		}
-		if (breakEven !== null) {
-			console.log(`      prog oplacalnosci wariantu z dowodem: n* = ${breakEven}`);
-		}
-		console.log(`      raport zapisany do gas-benchmark.json`);
+		console.log(`      bezposredni: ${Math.round(intercept)} + ${Math.round(slope)} * n`);
+		console.log(`      raport: ${REPORT}`);
 	});
 });
