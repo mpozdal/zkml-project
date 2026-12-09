@@ -29,7 +29,7 @@ circom attack-witness/credit_classifier_forged.circom --r1cs --wasm \
   -l node_modules/circomlib -o attack-witness
 shasum -a 256 build/credit_classifier.r1cs \
   attack-witness/credit_classifier_forged.r1cs
-# oba skróty: 4b83693c5e464b5bff6ddfcb1ddf3b38cf803aeea7f84675338e2a2e978e0ada
+# oba skróty: 99eead237e90fb30da85fb4422e0fbdfc4c4418b8e1caba8fc1e8fdded6b62b7
 
 # 2. Wygenerowanie sfałszowanego świadka i dowodu ORYGINALNYM kluczem
 cd attack-witness

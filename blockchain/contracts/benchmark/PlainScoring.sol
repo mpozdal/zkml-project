@@ -14,7 +14,7 @@ pragma solidity ^0.8.24;
  */
 contract PlainScoring {
     int256 private constant SCALE = 1000;
-    int256 private constant BIAS = 916;
+    int256 private constant BIAS = 906;
 
     struct CreditApplication {
         bool isApproved;
