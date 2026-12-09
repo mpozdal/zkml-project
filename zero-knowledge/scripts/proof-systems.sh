@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# Pkt 7: weryfikatory Plonk i fflonk (snarkjs) dla obwodu v3, do porownania
-# kosztu gazu z Groth16 (blockchain/test/ProofSystemGas.test.ts).
+# Item 7: Plonk and fflonk verifiers (snarkjs) for circuit v3, to compare
+# their gas cost with Groth16 (blockchain/test/ProofSystemGas.test.ts).
 #
-# Wymaga: build/v3 (scripts/rebuild.sh) oraz pliku Powers of Tau 2^16.
-# fflonk potrzebuje ok. 9x wiekszej dziedziny niz liczba ograniczen Plonk
-# (875 -> dziedzina 1024), dlatego lokalny pot12 nie wystarcza. Uzyty plik:
-# Perpetual Powers of Tau (PSE), runda 80, 2^16:
+# Requires: build/v3 (scripts/rebuild.sh) and a 2^16 Powers of Tau file.
+# fflonk needs a domain about 9x larger than the Plonk constraint count
+# (875 -> domain 1024), so the local pot12 is not enough. File used:
+# Perpetual Powers of Tau (PSE), round 80, 2^16:
 #   https://pse-trusted-setup-ppot.s3.eu-central-1.amazonaws.com/pot28_0080/ppot_0080_16.ptau
-# Integralnosc: npx snarkjs powersoftau verify keys/ppot_0080_16.ptau
+# Integrity: npx snarkjs powersoftau verify keys/ppot_0080_16.ptau
 #
-# Plonk i fflonk maja setup uniwersalny (bez fazy 2), wiec klucze .zkey sa
-# deterministyczne i nie sa wersjonowane. Dowody i dane wywolania sa.
+# Plonk and fflonk have a universal setup (no phase 2), so the .zkey files are
+# deterministic and not versioned. Proofs and calldata are.
 #
-# Uruchomienie: cd zero-knowledge && bash scripts/proof-systems.sh
+# Run: cd zero-knowledge && bash scripts/proof-systems.sh
 # ===========================================================================
 set -euo pipefail
 
@@ -27,7 +27,7 @@ OUT=proof-systems
 VERIFIERS=../blockchain/contracts/verifiers
 
 if [[ ! -f "$PTAU" ]]; then
-	echo "Brak $PTAU - pobierz plik (adres w naglowku skryptu)." >&2
+	echo "Missing $PTAU - download it (URL in the script header)." >&2
 	exit 1
 fi
 
@@ -51,7 +51,7 @@ for system in plonk fflonk; do
 	done
 done
 
-# Groth16 v3 - te same dowody co w scenariuszach (attack-v3/).
+# Groth16 v3 - the same proofs as in the scenarios (attack-v3/).
 for name in honest victim; do
 	$SNARKJS zkey export soliditycalldata "attack-v3/public_$name.json" \
 		"attack-v3/proof_$name.json" >"$OUT/calldata_groth16_$name.txt"

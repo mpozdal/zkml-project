@@ -7,13 +7,13 @@ import { network } from 'hardhat';
 import * as snarkjs from 'snarkjs';
 
 // ===========================================================================
-// Scenariusze I-V (Tabela IV artykulu) wobec obwodu v3 i CreditRegistryV3.
+// Scenarios I-V (Table IV of the paper) against circuit v3 and CreditRegistryV3.
 //
-// Obwod v3 = v2 (ograniczenia zakresu w dzieleniu ze znakiem) + adres
-// wnioskodawcy jako drugi sygnal publiczny. Sygnaly publiczne: [y, applicant].
-// Wszystkie dowody sa zwiazane z kontem nr 1 Hardhat ("ofiara").
+// Circuit v3 = v2 (range checks in signed division) + the applicant address
+// as a second public signal. Public signals: [y, applicant].
+// All proofs are bound to Hardhat account #1 (the "victim").
 //
-// Artefakty: zero-knowledge/attack-v3 (scripts/rebuild.sh).
+// Artifacts: zero-knowledge/attack-v3 (scripts/rebuild.sh).
 // ===========================================================================
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../zero-knowledge');
@@ -76,10 +76,10 @@ async function expectRevert(call: Promise<unknown>, reason: string): Promise<voi
 	} catch (err: unknown) {
 		threw = true;
 		const msg = err instanceof Error ? err.message : String(err);
-		expect(msg).to.include(reason, `niepoprawny powod revertu: ${msg}`);
-		console.log(`\n      [ODRZUCONO PRZEZ LANCUCH] ${reason}`);
+		expect(msg).to.include(reason, `wrong revert reason: ${msg}`);
+		console.log(`\n      [REJECTED ON-CHAIN] ${reason}`);
 	}
-	expect(threw, `oczekiwano revertu "${reason}", transakcja przeszla`).to.equal(true);
+	expect(threw, `expected revert "${reason}", but the transaction succeeded`).to.equal(true);
 }
 
 async function deployV3() {
@@ -92,7 +92,7 @@ async function deployV3() {
 	return { registry, verifier, victim, attacker };
 }
 
-describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
+describe('v3: scenarios I-V with a sender-bound proof', function () {
 	const honest = toSolidityArgs(load<SnarkProof>('proof_honest.json'));
 	const honestSignals = toSignals(load<string[]>('public_honest.json'));
 
@@ -102,7 +102,7 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 	const tampered = toSolidityArgs(load<SnarkProof>('proof_tampered.json'));
 	const tamperedSignals = toSignals(load<string[]>('public_tampered.json'));
 
-	it('artefakty sa zwiazane z adresem ofiary', async function () {
+	it('artifacts are bound to the victim address', async function () {
 		const { victim } = await deployV3();
 		const victimField = addressAsField(victim.account.address);
 
@@ -111,7 +111,7 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 		expect(tamperedSignals).to.deep.equal([1n, victimField]);
 	});
 
-	it('BASELINE: ofiara zapisuje uczciwa odmowe', async function () {
+	it('BASELINE: the victim records an honest rejection', async function () {
 		const { registry, victim } = await deployV3();
 
 		await registry.write.anchorCreditDecision(
@@ -127,7 +127,7 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 		expect(isApproved).to.equal(false);
 	});
 
-	it('I. podmiana bitu decyzji zostaje odrzucona', async function () {
+	it('I. decision bit substitution is rejected', async function () {
 		const { registry, victim } = await deployV3();
 
 		await expectRevert(
@@ -139,7 +139,7 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 		);
 	});
 
-	it('II. dowod z obwodu z podmieniona waga zostaje odrzucony', async function () {
+	it('II. a proof from a circuit with a substituted weight is rejected', async function () {
 		const { registry, victim } = await deployV3();
 
 		await expectRevert(
@@ -151,32 +151,32 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 		);
 	});
 
-	it('III. sfalszowany swiadek nie spelnia ograniczen v3', async function () {
+	it('III. a forged witness does not satisfy the v3 constraints', async function () {
 		const input = JSON.parse(readFileSync(resolve(ARTIFACTS, 'input_honest.json'), 'utf8'));
 
-		// Uczciwy generator swiadka dziala dla tego samego wejscia...
+		// The honest witness generator works for the same input...
 		await snarkjs.wtns.calculate(input, HONEST_WASM, { type: 'mem' });
 
-		// ...a generator z przesunietym rozkladem na iloraz i reszte (uklad
-		// ograniczen identyczny z v3) nie znajduje spelniajacego przypisania.
+		// ...while the generator with a shifted quotient/remainder split (same
+		// constraint system as v3) finds no satisfying assignment.
 		const error = await witnessError(input, FORGED_WASM);
-		expect(error, 'v3 przyjal sfalszowanego swiadka').to.include('Assert Failed');
-		console.log(`\n      [BRAK SWIADKA] przesuniecie o k*SCALE: ${error.split('\n')[0]}`);
+		expect(error, 'v3 accepted the forged witness').to.include('Assert Failed');
+		console.log(`\n      [NO WITNESS] shift by k*SCALE: ${error.split('\n')[0]}`);
 	});
 
-	it('III. swiadek z "ujemna" reszta (p - k) nie spelnia ograniczen v3', async function () {
-		// Wektor z uczciwym score = -70 (y = 0). Reszta r - M*SCALE zawija sie
-		// modulo p; odrzuca ja 10-bitowa dekompozycja absRem.
+	it('III. a witness with a "negative" remainder (p - k) does not satisfy the v3 constraints', async function () {
+		// Vector with an honest score of -70 (y = 0). The remainder r - M*SCALE
+		// wraps around modulo p; the 10-bit decomposition of absRem rejects it.
 		const input = JSON.parse(readFileSync(resolve(ARTIFACTS, 'input_negrem.json'), 'utf8'));
 
 		await snarkjs.wtns.calculate(input, HONEST_WASM, { type: 'mem' });
 
 		const error = await witnessError(input, NEGREM_WASM);
-		expect(error, 'v3 przyjal swiadka z ujemna reszta').to.include('Assert Failed');
-		console.log(`\n      [BRAK SWIADKA] ujemna reszta: ${error.split('\n')[0]}`);
+		expect(error, 'v3 accepted the negative-remainder witness').to.include('Assert Failed');
+		console.log(`\n      [NO WITNESS] negative remainder: ${error.split('\n')[0]}`);
 	});
 
-	it('IV. replay: napastnik nie moze uzyc zapisanego dowodu ofiary', async function () {
+	it('IV. replay: the attacker cannot reuse the victim\'s anchored proof', async function () {
 		const { registry, victim, attacker } = await deployV3();
 
 		await registry.write.anchorCreditDecision(
@@ -192,7 +192,7 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 			'Proof not bound to sender.',
 		);
 
-		// Ofiara takze nie moze zapisac tego samego dowodu drugi raz.
+		// The victim cannot anchor the same proof a second time either.
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[2n, victimProof.a, victimProof.b, victimProof.c, victimSignals],
@@ -202,10 +202,10 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 		);
 	});
 
-	it('V. front-running: napastnik zostaje odrzucony, zapis ofiary sie udaje', async function () {
+	it('V. front-running: the attacker is rejected, the victim\'s record succeeds', async function () {
 		const { registry, victim, attacker } = await deployV3();
 
-		// a) napastnik wysyla przechwycony dowod bez zmian
+		// a) the attacker submits the captured proof unchanged
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[1n, victimProof.a, victimProof.b, victimProof.c, victimSignals],
@@ -214,7 +214,7 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 			'Proof not bound to sender.',
 		);
 
-		// b) napastnik podstawia wlasny adres jako sygnal publiczny
+		// b) the attacker substitutes their own address as the public signal
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[
@@ -233,9 +233,9 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 			attacker.account.address,
 			1n,
 		]);
-		expect(attackerRecord, 'napastnik nie moze uzyskac wpisu').to.equal(false);
+		expect(attackerRecord, 'the attacker must not obtain a record').to.equal(false);
 
-		// Ofiara zapisuje decyzje po probach napastnika.
+		// The victim records the decision after the attacker's attempts.
 		await registry.write.anchorCreditDecision(
 			[1n, victimProof.a, victimProof.b, victimProof.c, victimSignals],
 			{ account: victim.account },
@@ -247,6 +247,6 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 		]);
 		expect(exists).to.equal(true);
 		expect(isApproved).to.equal(true);
-		console.log('\n      zapis ofiary: exists = true, isApproved = true');
+		console.log('\n      victim record: exists = true, isApproved = true');
 	});
 });

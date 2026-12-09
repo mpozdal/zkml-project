@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 
-/// @dev Weryfikator obwodu v3: sygnaly publiczne [y, applicant].
+/// @dev Verifier for circuit v3: public signals [y, applicant].
 interface IVerifierV3P {
     function verifyProof(
         uint[2] calldata proofA,
@@ -15,16 +15,16 @@ interface IVerifierV3P {
 }
 
 /**
- * @dev WARIANT DO POMIARU GAZU (pkt 8): kopia CreditRegistryV3 rozniaca sie wylacznie
- *      ukladem struktury CreditApplication. Sluzy do zmierzenia (a nie
- *      oszacowania) efektu upakowania rekordu w szczelinach pamieci.
+ * @dev GAS BENCHMARK VARIANT (item 8): a copy of CreditRegistryV3 that differs only in
+ *      the layout of the CreditApplication struct. It measures (rather than
+ *      estimates) the effect of packing the record into storage slots.
  */
 contract CreditRegistryV3Packed is Ownable, Pausable {
     IVerifierV3P public immutable verifier;
 
-    // Upakowanie: isApproved, exists i timestamp (uint64) w jednej
-    // szczelinie (1 + 1 + 8 bajtow), proofHash w drugiej. Wersja
-    // nieupakowana zajmuje 4 szczeliny.
+    // Packing: isApproved, exists and timestamp (uint64) share one slot
+    // (1 + 1 + 8 bytes), proofHash takes the second. The unpacked version
+    // uses 4 slots.
     struct CreditApplication {
         bool isApproved;
         bool exists;

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# Analiza obwodow v1, v2, v3 narzedziami Circomspect i Picus (pkt 2 uwag).
+# Analysis of circuits v1, v2, v3 with Circomspect and Picus (item 2).
 #
-# Wymaga: circomspect (cargo install circomspect), circom, Docker z obrazem
-# veridise/picus:v1.0.3 (tylko amd64; na Apple Silicon przez emulacje).
+# Requires: circomspect (cargo install circomspect), circom, Docker with the
+# veridise/picus:v1.0.3 image (amd64 only; emulated on Apple Silicon).
 #
-# Uruchomienie: cd zero-knowledge && bash analysis/run-analyzers.sh [--no-picus]
-# Wyniki: analysis/results/*.json, surowe wyjscia: analysis/out/ (niewersjonowane)
+# Run: cd zero-knowledge && bash analysis/run-analyzers.sh [--no-picus | --only-picus]
+# Results: analysis/results/*.json, raw outputs: analysis/out/ (not versioned)
 # ===========================================================================
 set -euo pipefail
 
@@ -17,9 +17,9 @@ OUT=analysis/out
 RES=analysis/results
 PICUS_IMAGE=veridise/picus:v1.0.3
 PICUS_TIMEOUT_MS=${PICUS_TIMEOUT_MS:-5000}
-# Limit czasu calej analizy jednego obwodu (s); Picus moze nie konczyc sie.
+# Wall-clock limit for analysing one circuit (s); Picus may not terminate.
 PICUS_WALL_LIMIT_S=${PICUS_WALL_LIMIT_S:-5400}
-# Obwody dla Picusa (domyslnie wszystkie), np. PICUS_VERSIONS="credit_classifier_v2".
+# Circuits for Picus (default: all), e.g. PICUS_VERSIONS="credit_classifier_v2".
 read -r -a PICUS_VERSIONS <<<"${PICUS_VERSIONS:-${VERSIONS[*]}}"
 ONLY_PICUS=0
 RUN_PICUS=1
@@ -32,7 +32,7 @@ log() { printf '\n==> %s\n' "$*"; }
 
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 
-sarif_summary() { # plik.sarif -> JSON {total, byRule}
+sarif_summary() { # file.sarif -> JSON {total, byRule}
 	python3 - "$1" <<'EOF'
 import json, sys
 from collections import Counter
@@ -46,16 +46,16 @@ print(json.dumps({
 EOF
 }
 
-r1cs_stats() { # plik.r1cs -> "wires constraints labels"
+r1cs_stats() { # file.r1cs -> "wires constraints labels"
 	npx snarkjs r1cs info "$1" 2>&1 |
 		grep -oE '(Wires|Constraints|Labels): [0-9]+' | awk '{printf "%s ", $2}'
 }
 
 if [[ $ONLY_PICUS == 0 ]]; then
-log "warianty z jawnym komponentem IsZero"
+log "variants with an explicit IsZero component"
 python3 analysis/make_explicit.py
 
-log "rownowaznosc ukladow ograniczen"
+log "constraint system equivalence"
 for v in "${VERSIONS[@]}"; do
 	circom "circuits/$v.circom" --r1cs --sym -l node_modules/circomlib -o "$OUT" >/dev/null
 	mv "$OUT/$v.r1cs" "$OUT/${v}_orig.r1cs"
@@ -63,9 +63,9 @@ for v in "${VERSIONS[@]}"; do
 	circom "analysis/circuits/$v.circom" --r1cs -o "$OUT" >/dev/null
 	a=$(r1cs_stats "$OUT/${v}_orig.r1cs")
 	b=$(r1cs_stats "$OUT/$v.r1cs")
-	echo "$v: oryginal [$a] wariant [$b]"
+	echo "$v: original [$a] variant [$b]"
 	if [[ "$a" != "$b" ]]; then
-		echo "BLAD: wariant $v ma inny uklad ograniczen" >&2
+		echo "ERROR: variant $v has a different constraint system" >&2
 		exit 1
 	fi
 done
@@ -99,7 +99,7 @@ done
 fi # ONLY_PICUS
 
 if [[ $RUN_PICUS == 1 ]]; then
-	log "Picus ($PICUS_IMAGE, limit zapytania SMT ${PICUS_TIMEOUT_MS} ms)"
+	log "Picus ($PICUS_IMAGE, SMT query limit ${PICUS_TIMEOUT_MS} ms)"
 	for v in "${PICUS_VERSIONS[@]}"; do
 		if [[ ! -f "$OUT/${v}_orig.r1cs" ]]; then
 			circom "circuits/$v.circom" --r1cs --sym -l node_modules/circomlib -o "$OUT" >/dev/null
@@ -115,14 +115,14 @@ if [[ $RUN_PICUS == 1 ]]; then
 		if [[ -z "$verdict" && $elapsed -ge $(( PICUS_WALL_LIMIT_S * 1000 )) ]]; then
 			verdict="no verdict within ${PICUS_WALL_LIMIT_S} s (wall-clock limit)"
 		fi
-		echo "$v: ${verdict:-brak werdyktu} (${elapsed} ms)"
+		echo "$v: ${verdict:-no verdict} (${elapsed} ms)"
 		python3 - "$RES/picus_${v}.json" "$verdict" "$elapsed" "$PICUS_TIMEOUT_MS" "$PICUS_IMAGE" <<'EOF'
 import json, sys
 path, verdict, elapsed, timeout, image = sys.argv[1:]
 json.dump({"tool": "picus", "image": image, "solver": "cvc5",
            "smtTimeoutMs": int(timeout), "verdict": verdict,
            "wallTimeMs": int(elapsed),
-           "note": "amd64 przez emulacje na Apple M1"}, open(path, "w"), indent=2)
+           "note": "amd64 under emulation on Apple M1"}, open(path, "w"), indent=2)
 EOF
 	done
 fi

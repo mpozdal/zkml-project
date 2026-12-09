@@ -97,16 +97,16 @@
   },
   "packingSavings": {
     "v1": {
-      "Groth16, odmowa (y = 0)": 23729,
-      "Groth16, zgoda (y = 1)": 43629,
-      "makieta, odmowa (y = 0)": 23729,
-      "makieta, zgoda (y = 1)": 43629
+      "Groth16, deny (y = 0)": 23729,
+      "Groth16, approve (y = 1)": 43629,
+      "mock, deny (y = 0)": 23729,
+      "mock, approve (y = 1)": 43629
     },
     "v3": {
-      "Groth16, odmowa (y = 0)": 23729,
-      "Groth16, zgoda (y = 1)": 43629,
-      "makieta, odmowa (y = 0)": 23729,
-      "makieta, zgoda (y = 1)": 43629
+      "Groth16, deny (y = 0)": 23729,
+      "Groth16, approve (y = 1)": 43629,
+      "mock, deny (y = 0)": 23729,
+      "mock, approve (y = 1)": 43629
     }
   },
   "plainCostModel": {
@@ -118,39 +118,39 @@
     "fixedCost": 69974
   },
   "measurements": {
-    "v1 Groth16, odmowa (y = 0)": 314825,
-    "v1 Groth16, zgoda (y = 1)": 334761,
-    "v1 makieta, odmowa (y = 0)": 128528,
-    "v1 makieta, zgoda (y = 1)": 148464,
-    "v2 Groth16, odmowa (y = 0)": 314849,
-    "v2 Groth16, zgoda (y = 1)": 334761,
-    "v2 makieta, odmowa (y = 0)": 128552,
-    "v2 makieta, zgoda (y = 1)": 148464,
-    "v3 Groth16, odmowa (y = 0)": 322009,
-    "v3 Groth16, zgoda (y = 1)": 341933,
-    "v3 makieta, odmowa (y = 0)": 129087,
-    "v3 makieta, zgoda (y = 1)": 149011,
-    "v1-packed Groth16, odmowa (y = 0)": 291096,
-    "v1-packed Groth16, zgoda (y = 1)": 291132,
-    "v1-packed makieta, odmowa (y = 0)": 104799,
-    "v1-packed makieta, zgoda (y = 1)": 104835,
-    "v3-packed Groth16, odmowa (y = 0)": 298280,
-    "v3-packed Groth16, zgoda (y = 1)": 298304,
-    "v3-packed makieta, odmowa (y = 0)": 105358,
-    "v3-packed makieta, zgoda (y = 1)": 105382,
-    "bezposredni rachunek, n = 4": 118989,
-    "bezposredni rachunek, n = 8": 124373,
-    "bezposredni rachunek, n = 16": 135142,
-    "bezposredni rachunek, n = 32": 156680,
-    "bezposredni rachunek, n = 64": 199760,
-    "bezposredni rachunek (packed), n = 4": 75360,
-    "bezposredni rachunek (packed), n = 8": 80744,
-    "bezposredni rachunek (packed), n = 16": 91513,
-    "bezposredni rachunek (packed), n = 32": 113051,
-    "bezposredni rachunek (packed), n = 64": 156131
+    "v1 Groth16, deny (y = 0)": 314825,
+    "v1 Groth16, approve (y = 1)": 334761,
+    "v1 mock, deny (y = 0)": 128528,
+    "v1 mock, approve (y = 1)": 148464,
+    "v2 Groth16, deny (y = 0)": 314849,
+    "v2 Groth16, approve (y = 1)": 334761,
+    "v2 mock, deny (y = 0)": 128552,
+    "v2 mock, approve (y = 1)": 148464,
+    "v3 Groth16, deny (y = 0)": 322009,
+    "v3 Groth16, approve (y = 1)": 341933,
+    "v3 mock, deny (y = 0)": 129087,
+    "v3 mock, approve (y = 1)": 149011,
+    "v1-packed Groth16, deny (y = 0)": 291096,
+    "v1-packed Groth16, approve (y = 1)": 291132,
+    "v1-packed mock, deny (y = 0)": 104799,
+    "v1-packed mock, approve (y = 1)": 104835,
+    "v3-packed Groth16, deny (y = 0)": 298280,
+    "v3-packed Groth16, approve (y = 1)": 298304,
+    "v3-packed mock, deny (y = 0)": 105358,
+    "v3-packed mock, approve (y = 1)": 105382,
+    "direct evaluation, n = 4": 118989,
+    "direct evaluation, n = 8": 124373,
+    "direct evaluation, n = 16": 135142,
+    "direct evaluation, n = 32": 156680,
+    "direct evaluation, n = 64": 199760,
+    "direct evaluation (packed), n = 4": 75360,
+    "direct evaluation (packed), n = 8": 80744,
+    "direct evaluation (packed), n = 16": 91513,
+    "direct evaluation (packed), n = 32": 113051,
+    "direct evaluation (packed), n = 64": 156131
   },
   "samples": {
-    "v1 Groth16, odmowa (y = 0)": [
+    "v1 Groth16, deny (y = 0)": [
       314825,
       314825,
       314825,
@@ -160,7 +160,7 @@
       314825,
       314825
     ],
-    "v1 Groth16, zgoda (y = 1)": [
+    "v1 Groth16, approve (y = 1)": [
       334761,
       334761,
       334761,
@@ -170,7 +170,7 @@
       334761,
       334761
     ],
-    "v1 makieta, odmowa (y = 0)": [
+    "v1 mock, deny (y = 0)": [
       128528,
       128528,
       128528,
@@ -180,7 +180,7 @@
       128528,
       128528
     ],
-    "v1 makieta, zgoda (y = 1)": [
+    "v1 mock, approve (y = 1)": [
       148464,
       148464,
       148464,
@@ -190,7 +190,7 @@
       148464,
       148464
     ],
-    "v2 Groth16, odmowa (y = 0)": [
+    "v2 Groth16, deny (y = 0)": [
       314849,
       314849,
       314849,
@@ -200,7 +200,7 @@
       314849,
       314849
     ],
-    "v2 Groth16, zgoda (y = 1)": [
+    "v2 Groth16, approve (y = 1)": [
       334761,
       334761,
       334761,
@@ -210,7 +210,7 @@
       334761,
       334761
     ],
-    "v2 makieta, odmowa (y = 0)": [
+    "v2 mock, deny (y = 0)": [
       128552,
       128552,
       128552,
@@ -220,7 +220,7 @@
       128552,
       128552
     ],
-    "v2 makieta, zgoda (y = 1)": [
+    "v2 mock, approve (y = 1)": [
       148464,
       148464,
       148464,
@@ -230,7 +230,7 @@
       148464,
       148464
     ],
-    "v3 Groth16, odmowa (y = 0)": [
+    "v3 Groth16, deny (y = 0)": [
       322009,
       322009,
       322009,
@@ -240,7 +240,7 @@
       322009,
       322009
     ],
-    "v3 Groth16, zgoda (y = 1)": [
+    "v3 Groth16, approve (y = 1)": [
       341933,
       341933,
       341933,
@@ -250,7 +250,7 @@
       341933,
       341933
     ],
-    "v3 makieta, odmowa (y = 0)": [
+    "v3 mock, deny (y = 0)": [
       129087,
       129087,
       129087,
@@ -260,7 +260,7 @@
       129087,
       129087
     ],
-    "v3 makieta, zgoda (y = 1)": [
+    "v3 mock, approve (y = 1)": [
       149011,
       149011,
       149011,
@@ -270,7 +270,7 @@
       149011,
       149011
     ],
-    "v1-packed Groth16, odmowa (y = 0)": [
+    "v1-packed Groth16, deny (y = 0)": [
       291096,
       291096,
       291096,
@@ -280,7 +280,7 @@
       291096,
       291096
     ],
-    "v1-packed Groth16, zgoda (y = 1)": [
+    "v1-packed Groth16, approve (y = 1)": [
       291132,
       291132,
       291132,
@@ -290,7 +290,7 @@
       291132,
       291132
     ],
-    "v1-packed makieta, odmowa (y = 0)": [
+    "v1-packed mock, deny (y = 0)": [
       104799,
       104799,
       104799,
@@ -300,7 +300,7 @@
       104799,
       104799
     ],
-    "v1-packed makieta, zgoda (y = 1)": [
+    "v1-packed mock, approve (y = 1)": [
       104835,
       104835,
       104835,
@@ -310,7 +310,7 @@
       104835,
       104835
     ],
-    "v3-packed Groth16, odmowa (y = 0)": [
+    "v3-packed Groth16, deny (y = 0)": [
       298280,
       298280,
       298280,
@@ -320,7 +320,7 @@
       298280,
       298280
     ],
-    "v3-packed Groth16, zgoda (y = 1)": [
+    "v3-packed Groth16, approve (y = 1)": [
       298304,
       298304,
       298304,
@@ -330,7 +330,7 @@
       298304,
       298304
     ],
-    "v3-packed makieta, odmowa (y = 0)": [
+    "v3-packed mock, deny (y = 0)": [
       105358,
       105358,
       105358,
@@ -340,7 +340,7 @@
       105358,
       105358
     ],
-    "v3-packed makieta, zgoda (y = 1)": [
+    "v3-packed mock, approve (y = 1)": [
       105382,
       105382,
       105382,
@@ -350,7 +350,7 @@
       105382,
       105382
     ],
-    "bezposredni rachunek, n = 4": [
+    "direct evaluation, n = 4": [
       118989,
       118989,
       118989,
@@ -360,7 +360,7 @@
       118989,
       118989
     ],
-    "bezposredni rachunek, n = 8": [
+    "direct evaluation, n = 8": [
       124373,
       124373,
       124373,
@@ -370,7 +370,7 @@
       124373,
       124373
     ],
-    "bezposredni rachunek, n = 16": [
+    "direct evaluation, n = 16": [
       135142,
       135142,
       135142,
@@ -380,7 +380,7 @@
       135142,
       135142
     ],
-    "bezposredni rachunek, n = 32": [
+    "direct evaluation, n = 32": [
       156680,
       156680,
       156680,
@@ -390,7 +390,7 @@
       156680,
       156680
     ],
-    "bezposredni rachunek, n = 64": [
+    "direct evaluation, n = 64": [
       199760,
       199760,
       199760,
@@ -400,7 +400,7 @@
       199760,
       199760
     ],
-    "bezposredni rachunek (packed), n = 4": [
+    "direct evaluation (packed), n = 4": [
       75360,
       75360,
       75360,
@@ -410,7 +410,7 @@
       75360,
       75360
     ],
-    "bezposredni rachunek (packed), n = 8": [
+    "direct evaluation (packed), n = 8": [
       80744,
       80744,
       80744,
@@ -420,7 +420,7 @@
       80744,
       80744
     ],
-    "bezposredni rachunek (packed), n = 16": [
+    "direct evaluation (packed), n = 16": [
       91513,
       91513,
       91513,
@@ -430,7 +430,7 @@
       91513,
       91513
     ],
-    "bezposredni rachunek (packed), n = 32": [
+    "direct evaluation (packed), n = 32": [
       113051,
       113051,
       113051,
@@ -440,7 +440,7 @@
       113051,
       113051
     ],
-    "bezposredni rachunek (packed), n = 64": [
+    "direct evaluation (packed), n = 64": [
       156131,
       156131,
       156131,
@@ -451,5 +451,5 @@
       156131
     ]
   },
-  "note": "Pomiar w emulatorze Hardhat (EDR). Kazdy pomiar powtorzony na swiezej sieci; wszystkie powtorzenia identyczne. Koszt wariantu bezposredniego zawiera koszt danych wywolania rosnacy z liczba cech oraz skrot wejscia jako kotwice audytowa. Prog oplacalnosci liczony wzgledem wariantu bezposredniego o tym samym ukladzie rekordu."
+  "note": "Measured in the Hardhat emulator (EDR). Each measurement repeated on a fresh network; all repetitions identical. The direct variant includes calldata growing with the number of features and an input hash as the audit anchor. Break-even is computed against the direct variant with the same record layout."
 }

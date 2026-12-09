@@ -4,22 +4,22 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// ARTEFAKT BADAWCZY (scenariusz II wobec v3): obwod v3 z odwrocona waga cechy
-// "duration" (-269 -> +269). Napastnik kompiluje wlasny obwod i generuje
-// wlasne klucze; wniosek odrzucany przez uczciwy model (score -544) zostaje
-// zaakceptowany przez model podmieniony (score +532).
+// RESEARCH ARTIFACT (scenario II against v3): the v3 circuit with the sign of
+// the "duration" weight flipped (-269 -> +269). The attacker compiles their own
+// circuit and generates their own keys; an application rejected by the honest
+// model (score -544) is approved by the substituted model (score +532).
 // ===========================================================================
 
 template CreditClassifierV3Tampered() {
 
     signal input x[4];
-    signal input applicant;   // adres wnioskodawcy jako liczba (uint160)
+    signal input applicant;   // applicant address as a number (uint160)
     signal output y;
 
-    // --- POWIAZANIE Z NADAWCA: ograniczenie kwadratowe na applicant ---
+    // --- SENDER BINDING: quadratic constraint on applicant ---
     signal applicantSq;
     applicantSq <== applicant * applicant;
-    // -------------------------------------------------------------------
+    // ---------------------------------------------------------
 
     var w[4] = [269, -242, -189, 360];
     var b = 906;
@@ -64,9 +64,9 @@ template CreditClassifierV3Tampered() {
         absRem[i]  <-- absProd[i] % SCALE;
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
-        // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
-        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
-        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        // --- FIX: unique decomposition into quotient and remainder ---
+        // LessThan assumes n-bit inputs. Without this decomposition a
+        // "negative" remainder (p - k) passes the comparison.
         remBits[i] = Num2Bits(10);
         remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
@@ -91,8 +91,8 @@ template CreditClassifierV3Tampered() {
         score[i + 1] <== score[i] + quotients[i];
     }
 
-    // |score| < 2^32 (wyprowadzenie w punkcie 3.2.3), wiec przesuniecie
-    // o 2^43 z zapasem gwarantuje nieujemnosc argumentu komparatora.
+    // |score| < 2^32 (derived in Section 3.2.3 of the thesis), so a shift
+    // by 2^43 keeps the comparator argument non-negative with ample margin.
     signal shiftedScore;
     shiftedScore <== score[4] + (1 << 43);
 

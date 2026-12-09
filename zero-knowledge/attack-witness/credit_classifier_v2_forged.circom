@@ -4,10 +4,10 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// Ten sam atak co w credit_classifier_forged.circom, ale wobec obwodu po
-// poprawce (wersja 2). Sluzy do wykazania, ze dodane ograniczenia zakresu
-// reszty odcinaja rodzine falszywych swiadkow: generacja swiadka konczy sie
-// bledem, bo absRem = 1 000 000 nie spelnia warunku absRem < SCALE.
+// The same attack as in credit_classifier_forged.circom, but against the
+// fixed circuit (version 2). It shows that the added remainder range checks
+// rule out the family of forged witnesses: witness generation fails because
+// absRem = 1,000,000 violates absRem < SCALE.
 // ===========================================================================
 
 template CreditClassifierV2Forged(FORGE) {
@@ -63,8 +63,8 @@ template CreditClassifierV2Forged(FORGE) {
         }
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
-        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
-        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        // LessThan assumes n-bit inputs. Without this decomposition a
+        // "negative" remainder (p - k) passes the comparison.
         remBits[i] = Num2Bits(10);
         remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);

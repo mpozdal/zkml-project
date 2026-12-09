@@ -7,14 +7,14 @@ import hre, { network } from 'hardhat';
 import { encodeFunctionData, hexToBytes, type Abi, type Hex } from 'viem';
 
 // ===========================================================================
-// Pkt 7: koszt weryfikacji w lancuchu dla Groth16, Plonk i fflonk (SnarkJS)
-// dla tego samego obwodu (v3, sygnaly publiczne [y, applicant]).
+// Items 7 and 12: on-chain verification cost of Groth16, Plonk and fflonk
+// (SnarkJS, BN254) and of Groth16 on BLS12-381, for the same circuit
+// (v3, public signals [y, applicant]).
 //
-// Kazdy weryfikator jest wywolywany bezposrednio transakcja (verifyProof),
-// GAS_RUNS razy na swiezej sieci; wszystkie powtorzenia musza byc identyczne.
-// Raportowane sa: gaz transakcji, koszt danych wywolania (4/16 gazu za bajt
-// zerowy/niezerowy), koszt wykonania (gaz - 21 000 - dane) oraz koszt
-// wdrozenia weryfikatora.
+// Each verifier is called directly in a transaction (verifyProof), GAS_RUNS
+// times on a fresh network; all repetitions must be identical. Reported:
+// transaction gas, calldata cost (4/16 gas per zero/non-zero byte),
+// execution cost (gas - 21,000 - calldata) and verifier deployment cost.
 // ===========================================================================
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -33,15 +33,15 @@ const CONTRACTS: Record<System, string> = {
 	groth16: 'Groth16VerifierV3',
 	plonk: 'PlonkVerifier',
 	fflonk: 'FflonkVerifier',
-	// Pkt 12: Groth16 na BLS12-381 (prekompilaty EIP-2537), weryfikator z bls12381/gen-verifier.mjs.
+	// Item 12: Groth16 on BLS12-381 (EIP-2537 precompiles), verifier from bls12381/gen-verifier.mjs.
 	bls12381: 'Groth16VerifierBLS12381V3',
 };
 
 /**
- * Argumenty verifyProof w formacie weryfikatora w Solidity. Dane wywolania sa
- * wyeksportowane wczesniej przez CLI snarkjs (zkey export soliditycalldata)
- * do proof-systems/calldata_*.txt; uzycie biblioteki snarkjs w tescie
- * zostawia otwarte watki robocze krzywej i blokuje zakonczenie procesu.
+ * verifyProof arguments in the Solidity verifier format. The calldata is
+ * exported beforehand with the snarkjs CLI (zkey export soliditycalldata)
+ * to proof-systems/calldata_*.txt; using the snarkjs library inside the test
+ * leaves the curve worker threads open and keeps the process from exiting.
  */
 function callArgs(system: System, name: 'honest' | 'victim'): unknown[] {
 	if (system === 'bls12381') {
@@ -69,7 +69,7 @@ function callArgs(system: System, name: 'honest' | 'victim'): unknown[] {
 	expect(words.length).to.equal(26);
 	const proof = words.slice(0, 24);
 	const pub = words.slice(24).map(big);
-	// Plonk: uint256[24]; fflonk: bytes32[24] (z dopelnieniem do 32 bajtow).
+	// Plonk: uint256[24]; fflonk: bytes32[24] (padded to 32 bytes).
 	return system === 'plonk'
 		? [proof.map(big), pub]
 		: [proof.map((v) => `0x${v.slice(2).padStart(64, '0')}`), pub];
@@ -89,15 +89,15 @@ function record(system: System, label: string, gas: number): void {
 
 function single(values: number[], label: string): number {
 	expect(values.length, label).to.equal(RUNS);
-	expect(new Set(values).size, `${label}: rozne wyniki ${values.join(', ')}`).to.equal(1);
+	expect(new Set(values).size, `${label}: differing results ${values.join(', ')}`).to.equal(1);
 	return values[0];
 }
 
-describe(`Pkt 7: Groth16 / Plonk / fflonk, obwod v3 (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
+describe(`Items 7, 12: Groth16 / Plonk / fflonk / BLS12-381, circuit v3 (hardfork ${HARDFORK}, ${RUNS} runs)`, function () {
 	const report: Record<string, unknown> = {};
 
 	for (const system of Object.keys(CONTRACTS) as System[]) {
-		it(`${system}: wdrozenie i weryfikacja dowodu`, async function () {
+		it(`${system}: deployment and proof verification`, async function () {
 			for (let run = 0; run < RUNS; run += 1) {
 				const { viem } = await network.create();
 				const publicClient = await viem.getPublicClient();
@@ -116,15 +116,15 @@ describe(`Pkt 7: Groth16 / Plonk / fflonk, obwod v3 (hardfork ${HARDFORK}, ${RUN
 					const args = callArgs(system, name);
 
 					const ok = await publicClient.readContract({ address, abi, functionName: 'verifyProof', args });
-					expect(ok, `${system} ${name}: weryfikator odrzucil poprawny dowod`).to.equal(true);
+					expect(ok, `${system} ${name}: the verifier rejected a valid proof`).to.equal(true);
 
-					// Kontrola negatywna: zmieniony adres wnioskodawcy (drugi sygnal publiczny) musi byc odrzucony.
+					// Negative check: a changed applicant address (second public signal) must be rejected.
 					const pubIdx = args.length - 1;
 					const wrongPub = [...(args[pubIdx] as bigint[])];
 					wrongPub[1] += 1n;
 					const tampered = [...args.slice(0, pubIdx), wrongPub];
 					const bad = await publicClient.readContract({ address, abi, functionName: 'verifyProof', args: tampered });
-					expect(bad, `${system} ${name}: weryfikator przyjal zmieniony sygnal publiczny`).to.equal(false);
+					expect(bad, `${system} ${name}: the verifier accepted a changed public signal`).to.equal(false);
 
 					const data = encodeFunctionData({ abi, functionName: 'verifyProof', args });
 					const hash = await sender.sendTransaction({ to: address, data });
@@ -157,10 +157,10 @@ describe(`Pkt 7: Groth16 / Plonk / fflonk, obwod v3 (hardfork ${HARDFORK}, ${RUN
 			snarkjs: '0.7.6',
 			systems: report,
 			note:
-				'Bezposrednie wywolanie verifyProof jako transakcja. execution = gasUsed - 21000 - calldata ' +
-				'(4/16 gazu za bajt zerowy/niezerowy). Weryfikatory BN254 wygenerowane przez snarkjs; ' +
-				'bls12381: Groth16 na BLS12-381 (EIP-2537), weryfikator z zero-knowledge/bls12381/gen-verifier.mjs, ' +
-				'klucze z lokalnej ceremonii 2^12 (bls12381/keys).',
+				'Direct verifyProof call as a transaction. execution = gasUsed - 21000 - calldata ' +
+				'(4/16 gas per zero/non-zero byte). BN254 verifiers generated by snarkjs; ' +
+				'bls12381: Groth16 on BLS12-381 (EIP-2537), verifier from zero-knowledge/bls12381/gen-verifier.mjs, ' +
+				'keys from a local 2^12 ceremony (bls12381/keys).',
 		};
 		writeFileSync(REPORT, `${JSON.stringify(out, null, 2)}\n`, 'utf8');
 		console.log(`\n${JSON.stringify(report, null, 2)}`);

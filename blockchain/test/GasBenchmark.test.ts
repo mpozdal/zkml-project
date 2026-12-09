@@ -6,19 +6,19 @@ import { expect } from 'chai';
 import hre, { network } from 'hardhat';
 
 // ===========================================================================
-// Pomiar kosztu gazu (hipoteza H2, scenariusze VI i VII artykulu).
+// Gas measurement (hypothesis H2, scenarios VI and VII of the paper).
 //
-// Dla kazdej wersji obwodu (v1, v2, v3) mierzone sa:
-//   1. pelny zapis decyzji z PRAWDZIWYM weryfikatorem Groth16,
-//   2. ten sam zapis z makieta weryfikatora (koszt samej warstwy rejestru);
-//      roznica 1 - 2 to koszt weryfikacji dowodu,
-// oraz zapis decyzji liczonej bezposrednio w lancuchu (PlainScoring) dla
-// rosnacej liczby cech.
+// For each circuit version (v1, v2, v3) we measure:
+//   1. the full decision record with the REAL Groth16 verifier,
+//   2. the same record with a mock verifier (cost of the registry layer
+//      alone); the difference 1 - 2 is the proof verification cost,
+// and a decision computed directly on-chain (PlainScoring) for a growing
+// number of features.
 //
-// Kazdy pomiar powtarzany jest GAS_RUNS razy (domyslnie 8), za kazdym razem
-// na swiezej sieci; test wymaga, by wszystkie powtorzenia daly identyczny
-// wynik. Dowody sa wczytywane z wersjonowanych plikow, bo koszt danych
-// wywolania zalezy od bajtow dowodu.
+// Each measurement is repeated GAS_RUNS times (default 8), each time on a
+// fresh network; the test requires all repetitions to be identical. Proofs
+// are loaded from versioned files, because the calldata cost depends on the
+// proof bytes.
 // ===========================================================================
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -53,7 +53,7 @@ const VARIANTS: Variant[] = [
 	{ version: 'v1', verifier: 'Groth16Verifier', mock: 'MockVerifier', registry: 'CreditRegistry', artifacts: 'attack' },
 	{ version: 'v2', verifier: 'Groth16VerifierV2', mock: 'MockVerifier', registry: 'CreditRegistry', artifacts: 'attack-v2' },
 	{ version: 'v3', verifier: 'Groth16VerifierV3', mock: 'MockVerifierV3', registry: 'CreditRegistryV3', artifacts: 'attack-v3' },
-	// Pkt 8: te same rejestry z upakowana struktura rekordu.
+	// Item 8: the same registries with the packed record layout.
 	{ version: 'v1-packed', verifier: 'Groth16Verifier', mock: 'MockVerifier', registry: 'CreditRegistryPacked', artifacts: 'attack' },
 	{ version: 'v3-packed', verifier: 'Groth16VerifierV3', mock: 'MockVerifierV3', registry: 'CreditRegistryV3Packed', artifacts: 'attack-v3' },
 ];
@@ -76,34 +76,34 @@ function loadProof(dir: string, name: 'honest' | 'victim') {
 	};
 }
 
-/** Wszystkie powtorzenia pomiaru, etykieta -> lista wartosci. */
+/** All repetitions of each measurement, label -> list of values. */
 const samples: Record<string, number[]> = {};
 
 function record(label: string, gas: bigint): void {
 	(samples[label] ??= []).push(Number(gas));
 }
 
-/** Jedna wartosc pomiaru; rzuca, jesli powtorzenia sie roznia. */
+/** A single measured value; throws if the repetitions differ. */
 function value(label: string): number {
 	const values = samples[label];
-	expect(values, `brak pomiaru: ${label}`).to.not.equal(undefined);
+	expect(values, `missing measurement: ${label}`).to.not.equal(undefined);
 	expect(values.length).to.equal(RUNS);
-	expect(new Set(values).size, `${label}: rozne wyniki ${values.join(', ')}`).to.equal(1);
+	expect(new Set(values).size, `${label}: differing results ${values.join(', ')}`).to.equal(1);
 	return values[0];
 }
 
 async function anchorBoth(variant: Variant, useMock: boolean, label: string): Promise<void> {
 	const { viem } = await network.create();
 	const publicClient = await viem.getPublicClient();
-	// Konto nr 1: z jego adresem sa zwiazane dowody v3.
+	// Account #1: the v3 proofs are bound to its address.
 	const [, applicant] = await viem.getWalletClients();
 
 	const verifier = await viem.deployContract(useMock ? variant.mock : variant.verifier);
 	const registry = await viem.deployContract(variant.registry, [verifier.address]);
 
 	for (const [id, name, decision] of [
-		[1n, 'honest', 'odmowa (y = 0)'],
-		[2n, 'victim', 'zgoda (y = 1)'],
+		[1n, 'honest', 'deny (y = 0)'],
+		[2n, 'victim', 'approve (y = 1)'],
 	] as const) {
 		const p = loadProof(variant.artifacts, name);
 		const hash = await registry.write.anchorCreditDecision(
@@ -116,12 +116,12 @@ async function anchorBoth(variant: Variant, useMock: boolean, label: string): Pr
 	}
 }
 
-describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
+describe(`Gas measurement (hardfork ${HARDFORK}, ${RUNS} runs)`, function () {
 	for (const variant of VARIANTS) {
-		it(`${variant.version}: zapis z weryfikatorem Groth16 i z makieta`, async function () {
+		it(`${variant.version}: record with the Groth16 verifier and with the mock`, async function () {
 			for (let run = 0; run < RUNS; run += 1) {
 				await anchorBoth(variant, false, 'Groth16');
-				await anchorBoth(variant, true, 'makieta');
+				await anchorBoth(variant, true, 'mock');
 			}
 			for (const label of Object.keys(samples).filter((l) => l.startsWith(`${variant.version} `))) {
 				value(label);
@@ -129,23 +129,23 @@ describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
 		});
 	}
 
-	// Wariant bezposredni w dwoch ukladach rekordu: porownanie progu
-	// oplacalnosci jest uczciwe tylko przy tym samym ukladzie po obu stronach.
+	// The direct variant in both record layouts: the break-even comparison is
+	// fair only with the same layout on both sides.
 	const PLAIN = [
-		{ contract: 'PlainScoring', label: 'bezposredni rachunek' },
-		{ contract: 'PlainScoringPacked', label: 'bezposredni rachunek (packed)' },
+		{ contract: 'PlainScoring', label: 'direct evaluation' },
+		{ contract: 'PlainScoringPacked', label: 'direct evaluation (packed)' },
 	];
 
 	for (const plainVariant of PLAIN) {
-		it(`${plainVariant.label} dla rosnacej liczby cech`, async function () {
+		it(`${plainVariant.label} for a growing number of features`, async function () {
 			for (let run = 0; run < RUNS; run += 1) {
 				const { viem } = await network.create();
 				const publicClient = await viem.getPublicClient();
 				const [, applicant] = await viem.getWalletClients();
 				const plain = await viem.deployContract(plainVariant.contract);
 
-				// Cechy o jednorodnym znaku i rzedzie wielkosci: koszt danych
-				// wywolania rozroznia bajty zerowe i niezerowe.
+				// Features of uniform sign and magnitude: calldata cost
+				// distinguishes zero and non-zero bytes.
 				for (const n of FEATURE_COUNTS) {
 					const features = Array.from({ length: n }, (_, i) => BigInt(-240 - (i % 16)));
 					const hash = await plain.write.anchorPlainDecision([BigInt(n), features], {
@@ -167,7 +167,7 @@ describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
 			measurements[label] = samples[label][0];
 		}
 
-		// Regresja liniowa (najmniejsze kwadraty) dla wariantu bezposredniego.
+		// Linear least-squares fit for the direct variant.
 		function fit(label: string) {
 			const points = FEATURE_COUNTS.map((n) => ({ n, gas: measurements[`${label}, n = ${n}`] }));
 			const k = points.length;
@@ -185,11 +185,11 @@ describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
 
 		const perVersion: Record<string, unknown> = {};
 		for (const { version } of VARIANTS) {
-			const g0 = measurements[`${version} Groth16, odmowa (y = 0)`];
-			const g1 = measurements[`${version} Groth16, zgoda (y = 1)`];
-			const m0 = measurements[`${version} makieta, odmowa (y = 0)`];
-			const m1 = measurements[`${version} makieta, zgoda (y = 1)`];
-			// Wariant z dowodem porownywany z wariantem bezposrednim o tym samym ukladzie rekordu.
+			const g0 = measurements[`${version} Groth16, deny (y = 0)`];
+			const g1 = measurements[`${version} Groth16, approve (y = 1)`];
+			const m0 = measurements[`${version} mock, deny (y = 0)`];
+			const m1 = measurements[`${version} mock, approve (y = 1)`];
+			// The proof variant is compared with the direct variant of the same record layout.
 			const { slope, intercept } = version.endsWith('-packed') ? plainPackedFit : plainFit;
 			perVersion[version] = {
 				groth16: { deny: g0, approve: g1 },
@@ -205,8 +205,8 @@ describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
 		const packingSavings: Record<string, unknown> = {};
 		for (const version of ['v1', 'v3']) {
 			const saving: Record<string, number> = {};
-			for (const kind of ['Groth16', 'makieta']) {
-				for (const decision of ['odmowa (y = 0)', 'zgoda (y = 1)']) {
+			for (const kind of ['Groth16', 'mock']) {
+				for (const decision of ['deny (y = 0)', 'approve (y = 1)']) {
 					saving[`${kind}, ${decision}`] =
 						measurements[`${version} ${kind}, ${decision}`] -
 						measurements[`${version}-packed ${kind}, ${decision}`];
@@ -233,23 +233,23 @@ describe(`Pomiar gazu (hardfork ${HARDFORK}, ${RUNS} powtorzen)`, function () {
 			measurements,
 			samples,
 			note:
-				'Pomiar w emulatorze Hardhat (EDR). Kazdy pomiar powtorzony na swiezej sieci; ' +
-				'wszystkie powtorzenia identyczne. Koszt wariantu bezposredniego zawiera koszt ' +
-				'danych wywolania rosnacy z liczba cech oraz skrot wejscia jako kotwice audytowa. ' +
-				'Prog oplacalnosci liczony wzgledem wariantu bezposredniego o tym samym ukladzie rekordu.',
+				'Measured in the Hardhat emulator (EDR). Each measurement repeated on a fresh network; ' +
+				'all repetitions identical. The direct variant includes calldata growing with the ' +
+				'number of features and an input hash as the audit anchor. Break-even is computed ' +
+				'against the direct variant with the same record layout.',
 		};
 
 		writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 
-		console.log(`\n      hardfork ${HARDFORK}, ${RUNS} powtorzen, wszystkie identyczne`);
+		console.log(`\n      hardfork ${HARDFORK}, ${RUNS} runs, all identical`);
 		for (const [label, gas] of Object.entries(measurements)) {
 			console.log(`      ${label.padEnd(44)} ${String(gas).padStart(9)}`);
 		}
-		console.log(`      bezposredni: ${Math.round(plainFit.intercept)} + ${Math.round(plainFit.slope)} * n`);
+		console.log(`      direct: ${Math.round(plainFit.intercept)} + ${Math.round(plainFit.slope)} * n`);
 		console.log(
-			`      bezposredni (packed): ${Math.round(plainPackedFit.intercept)} + ${Math.round(plainPackedFit.slope)} * n`,
+			`      direct (packed): ${Math.round(plainPackedFit.intercept)} + ${Math.round(plainPackedFit.slope)} * n`,
 		);
-		console.log(`      oszczednosc z upakowania: ${JSON.stringify(packingSavings)}`);
-		console.log(`      raport: ${REPORT}`);
+		console.log(`      packing savings: ${JSON.stringify(packingSavings)}`);
+		console.log(`      report: ${REPORT}`);
 	});
 });

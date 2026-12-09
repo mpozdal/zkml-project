@@ -4,24 +4,24 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// Wersja 2 obwodu klasyfikatora: poprawka niedookreslenia rozkladu na iloraz
-// i reszte, opisana w punkcie 5.1.4 pracy.
+// Classifier circuit, version 2: fixes the under-constrained quotient and
+// remainder decomposition described in Section 5.1.4 of the thesis.
 //
-// W wersji 1 rownanie
+// In version 1 the equation
 //     absProd === absQuot * SCALE + absRem
-// bylo jedynym warunkiem wiazacym iloraz z reszta. Jedno rownanie z dwiema
-// niewiadomymi dopuszcza rodzine rozwiazan (absQuot - k, absRem + k * SCALE),
-// co pozwalalo dowodzacemu przesunac wynik modelu o dowolna wielokrotnosc
-// SCALE i odwrocic decyzje bez zmiany obwodu ani klucza weryfikujacego.
+// was the only condition linking quotient and remainder. One equation in two
+// unknowns admits the family (absQuot - k, absRem + k * SCALE), which let the
+// prover shift the model score by any multiple of SCALE and flip the decision
+// without changing the circuit or the verification key.
 //
-// Poprawka dodaje dwa ograniczenia:
-//   1. 0 <= absRem < SCALE  - 10-bitowa dekompozycja (absRem < 1024) oraz
-//      komparator LessThan(16) (absRem < SCALE). Dekompozycja jest konieczna:
-//      LessThan zaklada wejscia ograniczone do n bitow, a bez niej reszta
-//      rowna p - k przechodzi porownanie i pozwala zwiekszyc iloraz.
-//      Razem wymuszaja jednoznacznosc reszty, a przez to ilorazu.
-//   2. absQuot mieszczacy sie w 32 bitach - zabezpieczenie dodatkowe,
-//      odcinajace przypadki zawiniecia wartosci w ciele skonczonym.
+// The fix adds two constraints:
+//   1. 0 <= absRem < SCALE  - a 10-bit decomposition (absRem < 1024) and a
+//      LessThan(16) comparator (absRem < SCALE). The decomposition is needed:
+//      LessThan assumes n-bit inputs, and without it a remainder equal to
+//      p - k passes the comparison and lets the quotient be increased.
+//      Together they make the remainder, and hence the quotient, unique.
+//   2. absQuot fits in 32 bits - an extra safeguard against wrap-around in
+//      the finite field.
 // ===========================================================================
 
 template CreditClassifierV2() {
@@ -72,9 +72,9 @@ template CreditClassifierV2() {
         absRem[i]  <-- absProd[i] % SCALE;
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
-        // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
-        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
-        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        // --- FIX: unique decomposition into quotient and remainder ---
+        // LessThan assumes n-bit inputs. Without this decomposition a
+        // "negative" remainder (p - k) passes the comparison.
         remBits[i] = Num2Bits(10);
         remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
@@ -99,8 +99,8 @@ template CreditClassifierV2() {
         score[i + 1] <== score[i] + quotients[i];
     }
 
-    // |score| < 2^32 (wyprowadzenie w punkcie 3.2.3), wiec przesuniecie
-    // o 2^43 z zapasem gwarantuje nieujemnosc argumentu komparatora.
+    // |score| < 2^32 (derived in Section 3.2.3 of the thesis), so a shift
+    // by 2^43 keeps the comparator argument non-negative with ample margin.
     signal shiftedScore;
     shiftedScore <== score[4] + (1 << 43);
 

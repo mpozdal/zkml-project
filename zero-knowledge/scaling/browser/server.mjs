@@ -1,11 +1,11 @@
 /**
- * Lokalny serwer dla pomiaru w przegladarce (pkt 6). Serwuje tylko pliki
- * potrzebne stronie (scaling/, snarkjs) i przyjmuje wynik pod POST /results,
- * zapisujac go do scaling/results/browser_<przegladarka>_<data>.json.
- * Nasluchuje wylacznie na 127.0.0.1.
+ * Local server for the browser measurement (item 6). It serves only the files
+ * the page needs (scaling/, snarkjs) and accepts the result at POST /results,
+ * saving it to scaling/results/browser_<browser>_<date>.json.
+ * It listens on 127.0.0.1 only.
  *
- * Uzycie: node scaling/browser/server.mjs   (z katalogu zero-knowledge)
- *         nastepnie http://127.0.0.1:8787/scaling/browser/
+ * Usage: node scaling/browser/server.mjs   (from the zero-knowledge directory)
+ *        then open http://127.0.0.1:8787/scaling/browser/
  */
 
 import { createServer } from 'node:http';
@@ -36,7 +36,7 @@ createServer((req, res) => {
 			mkdirSync('scaling/results', { recursive: true });
 			const file = `scaling/results/browser_${browserName(report.userAgent)}_${report.date.slice(0, 10)}.json`;
 			writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
-			console.log(`zapisano ${file}`);
+			console.log(`saved ${file}`);
 			res.end(file);
 		});
 		return;

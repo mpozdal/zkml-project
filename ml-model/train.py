@@ -54,8 +54,8 @@ print(f"Dataset size: {len(df)}")
 
 print("[2] Splitting and scaling features...")
 
-# Najpierw podzial, potem dopasowanie skalera WYLACZNIE na czesci treningowej,
-# zeby statystyki zbioru testowego nie przeciekaly do modelu.
+# Split first, then fit the scaler ONLY on the training part, so that
+# test-set statistics do not leak into the model.
 X_train_raw, X_test_raw, y_train, y_test = train_test_split(
     X_raw,
     y,
@@ -162,7 +162,7 @@ score_int = (
     + bias_int
 )
 
-decision = 1 if score_int >= 0 else 0  # ten sam prog co obwod
+decision = 1 if score_int >= 0 else 0  # same threshold as the circuit
 
 print("Fixed-point score:", score_int)
 print("Decision:", decision)
@@ -182,8 +182,8 @@ output_hash = hashlib.sha256(
     str(decision).encode()
 ).hexdigest()
 
-# Skrot obejmuje rowniez parametry skalera i SCALE: ich zmiana zmienia
-# wejscie obwodu (a wiec decyzje) nawet przy tych samych wagach.
+# The hash also covers the scaler parameters and SCALE: changing them changes
+# the circuit input (and thus the decision) even with the same weights.
 model_hash = hashlib.sha256(
     json.dumps({
         "weights": weights_int,

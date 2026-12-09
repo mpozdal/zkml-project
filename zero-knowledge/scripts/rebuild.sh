@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# Odtwarza wszystkie artefakty obwodow v1 i v2 oraz eksperymentow ataku
-# (scenariusze I-V) z biezacych zrodel .circom.
+# Rebuilds all artifacts of circuits v1-v3 and of the attack experiments
+# (scenarios I-V) from the current .circom sources.
 #
-# Wymaga: circom 2.x, snarkjs (node_modules), keys/pot12_final.ptau
-# (faza 1 Powers of Tau, 2^12 ograniczen; nie jest wersjonowana).
+# Requires: circom 2.x, snarkjs (node_modules), keys/pot12_final.ptau
+# (Powers of Tau phase 1, 2^12 constraints; not versioned).
 #
-# Uruchomienie: cd zero-knowledge && bash scripts/rebuild.sh
+# Run: cd zero-knowledge && bash scripts/rebuild.sh
 # ===========================================================================
 set -euo pipefail
 
@@ -17,11 +17,11 @@ LIB="-l node_modules/circomlib"
 PTAU="keys/pot12_final.ptau"
 CONTRACTS="../blockchain/contracts"
 
-# Entropia podawana jawnie tylko po to, by skrypt nie pytal o nia
-# interaktywnie. snarkjs i tak domiesza losowosc, wiec kazde uruchomienie
-# daje nowe klucze (a wiec nowe Verifier*.sol i dowody). Uklady ograniczen
-# (R1CS) i sygnaly publiczne sa natomiast deterministyczne. Pomiary gazu
-# korzystaja z wersjonowanych dowodow, nie z regenerowanych.
+# Entropy is passed explicitly only so that the script does not prompt for
+# it. snarkjs still mixes in randomness, so every run produces new keys (and
+# therefore new Verifier*.sol files and proofs). Constraint systems (R1CS) and
+# public signals are deterministic. Gas measurements use the versioned
+# proofs, not regenerated ones.
 ENTROPY="zkml-credit-research-artifact"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -39,42 +39,42 @@ prove() { # wasm zkey input proof public [wtns]
 }
 
 # ---------------------------------------------------------------- v1
-log "v1: kompilacja"
+log "v1: compile"
 circom circuits/credit_classifier.circom --r1cs --wasm --sym $LIB -o build
 $SNARKJS r1cs info build/credit_classifier.r1cs
 
-log "v1: konfiguracja Groth16"
+log "v1: Groth16 setup"
 setup_groth16 build/credit_classifier.r1cs keys/credit_classifier
 $SNARKJS zkey export verificationkey keys/credit_classifier_0001.zkey keys/verification_key.json
 $SNARKJS zkey export solidityverifier keys/credit_classifier_0001.zkey "$CONTRACTS/Verifier.sol"
 
-log "v1: dowod referencyjny (wnioskodawca z aplikacji, y = 1)"
+log "v1: reference proof (applicant from the web app, y = 1)"
 prove build/credit_classifier_js/credit_classifier.wasm keys/credit_classifier_0001.zkey \
 	build/input.json build/proof.json build/public.json build/witness.wtns
 
 # ---------------------------------------------------------------- v2
-log "v2: kompilacja"
+log "v2: compile"
 mkdir -p build/v2
 circom circuits/credit_classifier_v2.circom --r1cs --wasm --sym $LIB -o build/v2
 $SNARKJS r1cs info build/v2/credit_classifier_v2.r1cs
 
-log "v2: konfiguracja Groth16"
+log "v2: Groth16 setup"
 setup_groth16 build/v2/credit_classifier_v2.r1cs keys/credit_classifier_v2
 $SNARKJS zkey export verificationkey keys/credit_classifier_v2_0001.zkey keys/verification_key_v2.json
 $SNARKJS zkey export solidityverifier keys/credit_classifier_v2_0001.zkey "$CONTRACTS/VerifierV2.sol"
-# snarkjs zawsze nazywa kontrakt Groth16Verifier - nadajemy unikalna nazwe.
+# snarkjs always names the contract Groth16Verifier - give it a unique name.
 sed -i.bak 's/contract Groth16Verifier /contract Groth16VerifierV2 /' "$CONTRACTS/VerifierV2.sol"
 rm -f "$CONTRACTS/VerifierV2.sol.bak"
 
-log "v2: dowody do pomiaru gazu (odmowa i zgoda)"
+log "v2: proofs for the gas benchmark (deny and approve)"
 mkdir -p attack-v2
 V2_WASM=build/v2/credit_classifier_v2_js/credit_classifier_v2.wasm
 V2_ZKEY=keys/credit_classifier_v2_0001.zkey
 prove $V2_WASM $V2_ZKEY attack/input.json attack-v2/proof_honest.json attack-v2/public_honest.json
 prove $V2_WASM $V2_ZKEY build/input.json attack-v2/proof_victim.json attack-v2/public_victim.json
 
-# ------------------------------------- Scenariusze I, II, IV, V (attack/)
-log "attack: dowod uczciwy (y = 0) i dowod ofiary (y = 1)"
+# ---------------------------------------- Scenarios I, II, IV, V (attack/)
+log "attack: honest proof (y = 0) and victim proof (y = 1)"
 circom circuits/credit_classifier.circom --r1cs --wasm $LIB -o attack
 prove attack/credit_classifier_js/credit_classifier.wasm keys/credit_classifier_0001.zkey \
 	attack/input.json attack/proof_honest.json attack/public_honest.json attack/witness_honest.wtns
@@ -82,7 +82,7 @@ $SNARKJS wtns export json attack/witness_honest.wtns attack/w_honest.json >/dev/
 cp build/proof.json attack/proof_victim.json
 cp build/public.json attack/public_victim.json
 
-log "attack: model z podmieniona waga (scenariusz II)"
+log "attack: model with a substituted weight (scenario II)"
 circom circuits/credit_classifier_tampered.circom --r1cs --wasm $LIB -o attack
 $SNARKJS groth16 setup attack/credit_classifier_tampered.r1cs "$PTAU" attack/tampered_0000.zkey >/dev/null
 $SNARKJS zkey contribute attack/tampered_0000.zkey attack/tampered_final.zkey \
@@ -92,13 +92,13 @@ prove attack/credit_classifier_tampered_js/credit_classifier_tampered.wasm attac
 	attack/input.json attack/proof_tampered.json attack/public_tampered.json attack/witness_tampered.wtns
 $SNARKJS wtns export json attack/witness_tampered.wtns attack/w_tampered.json >/dev/null
 
-# ---------------------------------------- Scenariusz III (attack-witness/)
-log "attack-witness: falszowanie swiadka wobec v1"
+# ------------------------------------------ Scenario III (attack-witness/)
+log "attack-witness: witness forgery against v1"
 circom circuits/credit_classifier.circom --r1cs --wasm $LIB -o attack-witness
 circom attack-witness/credit_classifier_forged.circom --r1cs --wasm $LIB -o attack-witness
 shasum -a 256 attack-witness/credit_classifier.r1cs attack-witness/credit_classifier_forged.r1cs
 if ! cmp -s attack-witness/credit_classifier.r1cs attack-witness/credit_classifier_forged.r1cs; then
-	echo "BLAD: R1CS obwodu sfalszowanego rozni sie od uczciwego" >&2
+	echo "ERROR: the forged circuit R1CS differs from the honest one" >&2
 	exit 1
 fi
 prove attack-witness/credit_classifier_forged_js/credit_classifier_forged.wasm keys/credit_classifier_0001.zkey \
@@ -108,7 +108,7 @@ $SNARKJS groth16 verify keys/verification_key.json attack-witness/forged_public.
 cp attack-witness/forged_proof.json attack/forged_proof.json
 cp attack-witness/forged_public.json attack/forged_public.json
 
-log "attack-witness: ten sam atak wobec v2 (oczekiwany blad)"
+log "attack-witness: the same attack against v2 (failure expected)"
 circom circuits/credit_classifier_v2.circom --r1cs --wasm $LIB -o attack-witness
 circom attack-witness/credit_classifier_v2_forged.circom --r1cs --wasm $LIB -o attack-witness
 $SNARKJS wtns calculate attack-witness/credit_classifier_v2_js/credit_classifier_v2.wasm \
@@ -116,41 +116,41 @@ $SNARKJS wtns calculate attack-witness/credit_classifier_v2_js/credit_classifier
 $SNARKJS wtns export json attack-witness/honest_v2.wtns attack-witness/honest_v2_w.json >/dev/null
 if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_forged_js/credit_classifier_v2_forged.wasm \
 	attack/input.json attack-witness/forged_v2.wtns >/dev/null 2>&1; then
-	echo "BLAD: v2 przyjal sfalszowanego swiadka" >&2
+	echo "ERROR: v2 accepted the forged witness" >&2
 	exit 1
 fi
-echo "v2 odrzuca sfalszowanego swiadka (Assert Failed) - zgodnie z oczekiwaniem"
+echo "v2 rejects the forged witness (Assert Failed) - as expected"
 
-log "attack-witness: falszowanie przez ujemna reszte wobec v2 (oczekiwany blad)"
+log "attack-witness: negative-remainder forgery against v2 (failure expected)"
 circom attack-witness/credit_classifier_v2_negrem.circom --r1cs --wasm $LIB -o attack-witness
 if ! cmp -s attack-witness/credit_classifier_v2.r1cs attack-witness/credit_classifier_v2_negrem.r1cs; then
-	echo "BLAD: R1CS obwodu z ujemna reszta rozni sie od v2" >&2
+	echo "ERROR: the negative-remainder circuit R1CS differs from v2" >&2
 	exit 1
 fi
 if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_negrem_js/credit_classifier_v2_negrem.wasm \
 	attack-witness/input_negrem.json attack-witness/negrem.wtns >/dev/null 2>&1; then
-	echo "BLAD: v2 przyjal swiadka z ujemna reszta" >&2
+	echo "ERROR: v2 accepted the negative-remainder witness" >&2
 	exit 1
 fi
-echo "v2 odrzuca swiadka z ujemna reszta - zgodnie z oczekiwaniem"
+echo "v2 rejects the negative-remainder witness - as expected"
 
 # ---------------------------------------------------------------- v3
-# Adres wnioskodawcy: konto nr 1 domyslnego mnemonika Hardhat
-# (0x70997970C51812dc3A010C7d01b50e0d17dc79C8), czyli "ofiara" w testach.
+# Applicant address: account #1 of the default Hardhat mnemonic
+# (0x70997970C51812dc3A010C7d01b50e0d17dc79C8), the "victim" in the tests.
 APPLICANT=642829559307850963015472508762062935916233390536
 
-log "v3: kompilacja"
+log "v3: compile"
 circom circuits/credit_classifier_v3.circom --r1cs --wasm --sym $LIB -o build/v3
 $SNARKJS r1cs info build/v3/credit_classifier_v3.r1cs
 
-log "v3: konfiguracja Groth16"
+log "v3: Groth16 setup"
 setup_groth16 build/v3/credit_classifier_v3.r1cs keys/credit_classifier_v3
 $SNARKJS zkey export verificationkey keys/credit_classifier_v3_0001.zkey keys/verification_key_v3.json
 $SNARKJS zkey export solidityverifier keys/credit_classifier_v3_0001.zkey "$CONTRACTS/VerifierV3.sol"
 sed -i.bak 's/contract Groth16Verifier /contract Groth16VerifierV3 /' "$CONTRACTS/VerifierV3.sol"
 rm -f "$CONTRACTS/VerifierV3.sol.bak"
 
-log "attack-v3: dowody uczciwy (y = 0) i ofiary (y = 1) zwiazane z adresem"
+log "attack-v3: honest (y = 0) and victim (y = 1) proofs bound to the address"
 V3_WASM=build/v3/credit_classifier_v3_js/credit_classifier_v3.wasm
 V3_ZKEY=keys/credit_classifier_v3_0001.zkey
 node -e "
@@ -163,7 +163,7 @@ fs.writeFileSync('attack-v3/input_victim.json', JSON.stringify({ x: x('build/inp
 prove $V3_WASM $V3_ZKEY attack-v3/input_honest.json attack-v3/proof_honest.json attack-v3/public_honest.json
 prove $V3_WASM $V3_ZKEY attack-v3/input_victim.json attack-v3/proof_victim.json attack-v3/public_victim.json
 
-log "attack-v3: model z podmieniona waga (scenariusz II)"
+log "attack-v3: model with a substituted weight (scenario II)"
 circom attack-v3/credit_classifier_v3_tampered.circom --r1cs --wasm $LIB -o attack-v3
 $SNARKJS groth16 setup attack-v3/credit_classifier_v3_tampered.r1cs "$PTAU" attack-v3/tampered_0000.zkey >/dev/null
 $SNARKJS zkey contribute attack-v3/tampered_0000.zkey attack-v3/tampered_final.zkey \
@@ -172,35 +172,35 @@ $SNARKJS zkey export verificationkey attack-v3/tampered_final.zkey attack-v3/vk_
 prove attack-v3/credit_classifier_v3_tampered_js/credit_classifier_v3_tampered.wasm attack-v3/tampered_final.zkey \
 	attack-v3/input_honest.json attack-v3/proof_tampered.json attack-v3/public_tampered.json
 
-log "attack-v3: falszowanie swiadka (scenariusz III, oczekiwany blad)"
+log "attack-v3: witness forgery (scenario III, failure expected)"
 circom circuits/credit_classifier_v3.circom --r1cs $LIB -o attack-v3
 circom attack-v3/credit_classifier_v3_forged.circom --r1cs --wasm $LIB -o attack-v3
 if ! cmp -s attack-v3/credit_classifier_v3.r1cs attack-v3/credit_classifier_v3_forged.r1cs; then
-	echo "BLAD: R1CS obwodu sfalszowanego rozni sie od v3" >&2
+	echo "ERROR: the forged circuit R1CS differs from v3" >&2
 	exit 1
 fi
 if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_forged_js/credit_classifier_v3_forged.wasm \
 	attack-v3/input_honest.json attack-v3/forged.wtns >/dev/null 2>&1; then
-	echo "BLAD: v3 przyjal sfalszowanego swiadka" >&2
+	echo "ERROR: v3 accepted the forged witness" >&2
 	exit 1
 fi
-echo "v3 odrzuca sfalszowanego swiadka (Assert Failed) - zgodnie z oczekiwaniem"
+echo "v3 rejects the forged witness (Assert Failed) - as expected"
 
-log "attack-v3: falszowanie przez ujemna reszte wobec v3 (oczekiwany blad)"
+log "attack-v3: negative-remainder forgery against v3 (failure expected)"
 circom attack-v3/credit_classifier_v3_negrem.circom --r1cs --wasm $LIB -o attack-v3
 if ! cmp -s attack-v3/credit_classifier_v3.r1cs attack-v3/credit_classifier_v3_negrem.r1cs; then
-	echo "BLAD: R1CS obwodu z ujemna reszta rozni sie od v3" >&2
+	echo "ERROR: the negative-remainder circuit R1CS differs from v3" >&2
 	exit 1
 fi
 if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_negrem_js/credit_classifier_v3_negrem.wasm \
 	attack-v3/input_negrem.json attack-v3/negrem.wtns >/dev/null 2>&1; then
-	echo "BLAD: v3 przyjal swiadka z ujemna reszta" >&2
+	echo "ERROR: v3 accepted the negative-remainder witness" >&2
 	exit 1
 fi
-echo "v3 odrzuca swiadka z ujemna reszta - zgodnie z oczekiwaniem"
+echo "v3 rejects the negative-remainder witness - as expected"
 
-# -------------------------------------------------------- podsumowanie
-log "sygnaly publiczne"
+# -------------------------------------------------------------- summary
+log "public signals"
 for f in build/public.json attack/public_honest.json attack/public_tampered.json \
 	attack/public_victim.json attack/forged_public.json \
 	attack-v2/public_honest.json attack-v2/public_victim.json \

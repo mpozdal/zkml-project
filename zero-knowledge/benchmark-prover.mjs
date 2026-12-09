@@ -1,9 +1,9 @@
 /**
- * Pomiar czasu generowania i weryfikacji dowodu Groth16.
+ * Measures Groth16 proof generation and verification time.
  *
- * Skrypt uruchamia ten sam kod, ktory dziala w przegladarce (generator
- * swiadka w WebAssembly oraz snarkjs), i mierzy czas oraz szczytowe zuzycie
- * pamieci. Wynik jest zalacznikiem do punktu 5.4 pracy.
+ * The script runs the same code as the browser (the WebAssembly witness
+ * generator and snarkjs) and measures time and memory use. The result
+ * backs Section 5.4 of the thesis (Table VI of the paper).
  */
 
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ const verifyTimes = [];
 let lastProof = null;
 let lastSignals = null;
 
-// Przebieg rozgrzewajacy - pierwsze wywolanie obejmuje kompilacje WebAssembly.
+// Warm-up run - the first call includes WebAssembly compilation.
 const warmStart = performance.now();
 await snarkjs.groth16.fullProve(input, WASM, ZKEY);
 const warmupMs = Number((performance.now() - warmStart).toFixed(1));
@@ -66,7 +66,7 @@ for (let i = 0; i < RUNS; i += 1) {
 	verifyTimes.push(performance.now() - verifyStart);
 
 	if (!ok) {
-		throw new Error('dowod nie przeszedl weryfikacji lokalnej');
+		throw new Error('proof failed local verification');
 	}
 }
 
@@ -90,5 +90,5 @@ const report = {
 console.log(JSON.stringify(report, null, 2));
 writeFileSync('prover-benchmark.json', `${JSON.stringify(report, null, 2)}\n`);
 
-// snarkjs pozostawia otwarte watki robocze, wiec proces nie konczy sie sam.
+// snarkjs leaves its worker threads open, so the process does not exit on its own.
 process.exit(0);

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# Pkt 6: skalowanie provera. Dla n = 4, 8, 16, 32, 64, 150 cech:
-# kompilacja, liczba ograniczen, konfiguracja Groth16 i pomiar w Node.js
-# (20 przebiegow). Pomiar w przegladarce: scaling/browser/index.html.
+# Item 6: prover scaling. For n = 4, 8, 16, 32, 64, 150 features:
+# compilation, constraint count, Groth16 setup and a Node.js measurement
+# (20 runs). Browser measurement: scaling/browser/index.html.
 #
-# Wymaga: circom, keys/ppot_0080_16.ptau (zob. scripts/proof-systems.sh).
-# NODE pozwala wskazac konkretna wersje Node.js (domyslnie: node z PATH).
+# Requires: circom, keys/ppot_0080_16.ptau (see scripts/proof-systems.sh).
+# NODE selects a specific Node.js binary (default: node from PATH).
 #
-# Uruchomienie: cd zero-knowledge && bash scaling/run.sh [--skip-setup]
+# Run: cd zero-knowledge && bash scaling/run.sh [--skip-setup]
 # ===========================================================================
 set -euo pipefail
 
