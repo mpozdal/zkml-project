@@ -15,8 +15,11 @@ include "circuits/bitify.circom";
 // SCALE i odwrocic decyzje bez zmiany obwodu ani klucza weryfikujacego.
 //
 // Poprawka dodaje dwa ograniczenia:
-//   1. 0 <= absRem < SCALE  - wymusza jednoznacznosc reszty, a przez to
-//      jednoznacznosc ilorazu, bo absProd jest wyznaczone ograniczeniami.
+//   1. 0 <= absRem < SCALE  - 10-bitowa dekompozycja (absRem < 1024) oraz
+//      komparator LessThan(16) (absRem < SCALE). Dekompozycja jest konieczna:
+//      LessThan zaklada wejscia ograniczone do n bitow, a bez niej reszta
+//      rowna p - k przechodzi porownanie i pozwala zwiekszyc iloraz.
+//      Razem wymuszaja jednoznacznosc reszty, a przez to ilorazu.
 //   2. absQuot mieszczacy sie w 32 bitach - zabezpieczenie dodatkowe,
 //      odcinajace przypadki zawiniecia wartosci w ciele skonczonym.
 // ===========================================================================
@@ -54,6 +57,7 @@ template CreditClassifierV2() {
     signal quotients[4];
     signal score[5];
 
+    component remBits[4];
     component remInRange[4];
     component quotBits[4];
 
@@ -69,6 +73,10 @@ template CreditClassifierV2() {
         absProd[i] === absQuot[i] * SCALE + absRem[i];
 
         // --- POPRAWKA: jednoznacznosc rozkladu na iloraz i reszte ---
+        // LessThan zaklada wejscia ograniczone do n bitow. Bez tej
+        // dekompozycji "ujemna" reszta (p - k) przechodzi porownanie.
+        remBits[i] = Num2Bits(10);
+        remBits[i].in <== absRem[i];
         remInRange[i] = LessThan(16);
         remInRange[i].in[0] <== absRem[i];
         remInRange[i].in[1] <== SCALE;

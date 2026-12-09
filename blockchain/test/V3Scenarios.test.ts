@@ -24,6 +24,19 @@ const FORGED_WASM = resolve(
 	ARTIFACTS,
 	'credit_classifier_v3_forged_js/credit_classifier_v3_forged.wasm',
 );
+const NEGREM_WASM = resolve(
+	ARTIFACTS,
+	'credit_classifier_v3_negrem_js/credit_classifier_v3_negrem.wasm',
+);
+
+async function witnessError(input: unknown, wasm: string): Promise<string> {
+	try {
+		await snarkjs.wtns.calculate(input, wasm, { type: 'mem' });
+	} catch (err: unknown) {
+		return err instanceof Error ? err.message : String(err);
+	}
+	return '';
+}
 
 interface SnarkProof {
 	pi_a: [string, string, string];
@@ -146,14 +159,21 @@ describe('v3: scenariusze I-V z dowodem powiazanym z nadawca', function () {
 
 		// ...a generator z przesunietym rozkladem na iloraz i reszte (uklad
 		// ograniczen identyczny z v3) nie znajduje spelniajacego przypisania.
-		let error = '';
-		try {
-			await snarkjs.wtns.calculate(input, FORGED_WASM, { type: 'mem' });
-		} catch (err: unknown) {
-			error = err instanceof Error ? err.message : String(err);
-		}
+		const error = await witnessError(input, FORGED_WASM);
 		expect(error, 'v3 przyjal sfalszowanego swiadka').to.include('Assert Failed');
-		console.log(`\n      [BRAK SWIADKA] ${error.split('\n')[0]}`);
+		console.log(`\n      [BRAK SWIADKA] przesuniecie o k*SCALE: ${error.split('\n')[0]}`);
+	});
+
+	it('III. swiadek z "ujemna" reszta (p - k) nie spelnia ograniczen v3', async function () {
+		// Wektor z uczciwym score = -70 (y = 0). Reszta r - M*SCALE zawija sie
+		// modulo p; odrzuca ja 10-bitowa dekompozycja absRem.
+		const input = JSON.parse(readFileSync(resolve(ARTIFACTS, 'input_negrem.json'), 'utf8'));
+
+		await snarkjs.wtns.calculate(input, HONEST_WASM, { type: 'mem' });
+
+		const error = await witnessError(input, NEGREM_WASM);
+		expect(error, 'v3 przyjal swiadka z ujemna reszta').to.include('Assert Failed');
+		console.log(`\n      [BRAK SWIADKA] ujemna reszta: ${error.split('\n')[0]}`);
 	});
 
 	it('IV. replay: napastnik nie moze uzyc zapisanego dowodu ofiary', async function () {
