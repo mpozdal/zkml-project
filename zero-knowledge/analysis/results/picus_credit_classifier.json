@@ -1,0 +1,9 @@
+{
+  "tool": "picus",
+  "image": "veridise/picus:v1.0.3",
+  "solver": "cvc5",
+  "smtTimeoutMs": 5000,
+  "verdict": "Cannot determine whether the circuit is properly constrained",
+  "wallTimeMs": 443072,
+  "note": "amd64 przez emulacje na Apple M1"
+}
