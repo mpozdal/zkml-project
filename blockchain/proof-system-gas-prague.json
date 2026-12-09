@@ -1,0 +1,43 @@
+{
+  "hardfork": "prague",
+  "runs": 8,
+  "identicalAcrossRuns": true,
+  "circuit": "credit_classifier_v3 (490 R1CS constraints, 2 public signals)",
+  "snarkjs": "0.7.6",
+  "systems": {
+    "groth16": {
+      "deployment": 364362,
+      "tx honest": 218481,
+      "calldata honest": 4644,
+      "execution honest": 192837,
+      "calldataBytes honest": 324,
+      "tx victim": 218505,
+      "calldata victim": 4668,
+      "execution victim": 192837,
+      "calldataBytes victim": 324
+    },
+    "plonk": {
+      "deployment": 1311635,
+      "tx honest": 292818,
+      "calldata honest": 12812,
+      "execution honest": 259006,
+      "calldataBytes honest": 836,
+      "tx victim": 291998,
+      "calldata victim": 12824,
+      "execution victim": 258174,
+      "calldataBytes victim": 836
+    },
+    "fflonk": {
+      "deployment": 3114570,
+      "tx honest": 214279,
+      "calldata honest": 12836,
+      "execution honest": 180443,
+      "calldataBytes honest": 836,
+      "tx victim": 214267,
+      "calldata victim": 12824,
+      "execution victim": 180443,
+      "calldataBytes victim": 836
+    }
+  },
+  "note": "Bezposrednie wywolanie verifyProof jako transakcja. execution = gasUsed - 21000 - calldata (4/16 gazu za bajt zerowy/niezerowy). Weryfikatory wygenerowane przez snarkjs."
+}
