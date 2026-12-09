@@ -67,3 +67,4 @@ zero-knowledge/proof-systems/*.zkey
 zero-knowledge/scaling/circuits/
 zero-knowledge/scaling/build/
 zero-knowledge/scaling/keys/
+figures/.venv/

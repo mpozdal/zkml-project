@@ -1,0 +1,2 @@
+# Rysunki do artykulu (figures/plot_gas.py), Python 3.14.
+matplotlib==3.11.2
