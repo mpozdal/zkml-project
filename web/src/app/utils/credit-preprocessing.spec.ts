@@ -59,4 +59,11 @@ describe('credit-preprocessing', () => {
     expect(toUnsigned32Bit(-262)).toBe(4294967034);
     expect(toUnsigned32Bit(906)).toBe(906);
   });
+
+  it('rejects values outside the signed 32-bit range the circuit can represent', () => {
+    expect(toUnsigned32Bit(2 ** 31 - 1)).toBe(2 ** 31 - 1);
+    expect(toUnsigned32Bit(-(2 ** 31))).toBe(2 ** 31);
+    expect(() => toUnsigned32Bit(2 ** 31)).toThrow();
+    expect(() => toUnsigned32Bit(-(2 ** 31) - 1)).toThrow();
+  });
 });
