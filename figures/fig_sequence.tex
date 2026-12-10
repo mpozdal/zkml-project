@@ -1,0 +1,101 @@
+% Fig. 2: processing of a single application (sequence diagram).
+% One IEEE column wide. Build: latexmk -pdf fig_sequence.tex
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usetikzlibrary{arrows.meta,backgrounds,calc,positioning,fit}
+
+\definecolor{accent}{HTML}{1F5FA8}
+\definecolor{ink}{HTML}{222222}
+\definecolor{edge}{HTML}{6E6E6E}
+\definecolor{boxfill}{HTML}{F2F2F2}
+\definecolor{bandfill}{HTML}{FAFAFA}
+\definecolor{bandline}{HTML}{B5B5B5}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\fontsize{6.6}{7.8}\selectfont, text=ink, node distance=0.11cm,
+    head/.style={draw=edge, fill=boxfill, rounded corners=1.5pt, line width=0.5pt,
+                 align=center, minimum height=0.62cm, inner sep=2pt},
+    act/.style={draw=edge, fill=white, rounded corners=1.5pt, line width=0.5pt,
+                align=center, inner sep=2.2pt, text width=#1},
+    act/.default=3.55cm,
+    keyact/.style={act=#1, draw=accent, line width=0.7pt},
+    keyact/.default=3.55cm,
+    note/.style={draw=edge, dashed, fill=white, align=center, inner sep=2pt,
+                 text width=3.55cm, font=\fontsize{6.2}{7.2}\selectfont\itshape},
+    msg/.style={-{Stealth[length=4pt,width=3.4pt]}, draw=edge, line width=0.55pt},
+    reply/.style={msg, dashed},
+    key/.style={-{Stealth[length=4.6pt,width=4pt]}, draw=accent, line width=1.1pt},
+    mlbl/.style={above=0.5pt, align=center, inner sep=1pt},
+    life/.style={draw=bandline, line width=0.6pt},
+    phase/.style={draw=bandline, fill=bandfill, rounded corners=2pt, line width=0.45pt,
+                  inner sep=0pt},
+    phasetitle/.style={font=\fontsize{6.6}{7.8}\selectfont\bfseries, anchor=north west,
+                       inner sep=0pt},
+    cond/.style={font=\fontsize{6.2}{7.2}\selectfont, anchor=north west, inner sep=1pt, fill=bandfill},
+]
+% Lifeline positions and the horizontal extent of the phase bands.
+\def\xu{0.55} \def\xc{3.85} \def\xr{7.35}
+\def\xl{0.0} \def\xrr{8.6}
+
+% ------------------------------------------------------------- participants
+\node[head, text width=0.95cm] (U) at (\xu,0) {Applicant};
+\node[head, text width=2.6cm]  (C) at (\xc,0) {Client application\\[-1pt]{\fontsize{6}{7}\selectfont Angular, SnarkJS (browser)}};
+\node[head, text width=2.15cm] (R) at (\xr,0) {Blockchain\\[-1pt]{\fontsize{6.1}{7}\selectfont\texttt{CreditRegistry}}};
+
+% ------------------------------------------------------------- off-chain steps
+\coordinate (p1top) at (\xl,-0.5);
+\draw[msg] (\xu,-1.68) -- node[mlbl] {1.\ Enter features: duration,\\credit amount,\\installment rate, age} (\xc,-1.68);
+\node[act, anchor=north] (a2) at (\xc,-1.86) {2.\ Standardize, quantize ($\times 1000$)};
+\node[act, below=of a2] (a3) {3.\ Two's complement (32-bit)};
+\node[keyact, below=of a3] (a4) {4.\ Generate proof $\pi$ (WebAssembly)};
+\node[note, below=of a4] (n4) {private features discarded;\\$\pi$ and decision $y$ kept};
+\coordinate (p1bot) at ($(n4.south)+(0,-0.15)$);
+
+% ------------------------------------------------------------- on-chain steps
+\coordinate (p2top) at ($(p1bot)+(0,-0.2)$);
+\node[act, anchor=north] (a5) at ($(p2top)+(0,-0.38)$) {5.\ Encode $\pi$ for the ABI ($A$, $B$, $C$)};
+\coordinate (m6) at ($(a5.south)+(0,-0.72)$);
+\draw[key] (m6) -- node[mlbl, text=accent] {6.\ \texttt{anchorCreditDecision}\\(\textit{id}, $\pi$, $y$)} (m6 -| \xr,0);
+\node[act=2.05cm, anchor=north] (a7) at ($(m6 -| \xr,0)+(0,-0.15)$) {7.\ \texttt{verifyProof}\\[-1pt](pairing check)};
+
+% alt frame: valid proof
+\coordinate (alttop) at ($(a7.south)+(0,-0.15)$);
+\node[act=2.05cm, anchor=north] (a8) at ($(alttop -| \xr,0)+(0,-0.42)$) {8.\ \textit{proofHash} =\\[-1pt]Keccak-256($\pi$, $y$)};
+\node[act=2.05cm, below=of a8] (a9) {9.\ store \textit{isApproved},\\[-1pt]\textit{proofHash}, \textit{timestamp}};
+\coordinate (m10) at ($(a9.south)+(0,-0.42)$);
+\draw[reply] (m10 -| \xr,0) -- node[mlbl] {10.\ event \texttt{CreditAnchored}} (m10 -| \xc,0);
+% alt frame: invalid proof or duplicate
+\coordinate (altmid) at ($(m10)+(0,-0.18)$);
+\coordinate (m11) at ($(altmid)+(0,-0.62)$);
+\draw[reply] (m11 -| \xr,0) -- node[mlbl] {11.\ revert} (m11 -| \xc,0);
+\coordinate (altbot) at ($(m11)+(0,-0.15)$);
+
+\draw[draw=edge, line width=0.45pt] (alttop -| 2.0,0) rectangle (altbot -| 8.5,0);
+\node[draw=edge, fill=white, line width=0.45pt, inner sep=1.5pt, anchor=north west,
+      font=\fontsize{6.2}{7.2}\selectfont\bfseries] (alt) at (alttop -| 2.0,0) {alt};
+\node[cond, right=2pt of alt.north east, anchor=north west] {[proof valid]};
+\draw[draw=edge, dashed, line width=0.45pt] (altmid -| 2.0,0) -- (altmid -| 8.5,0);
+\node[cond] at ($(altmid -| 2.0,0)+(1pt,-1pt)$) {[invalid proof, or duplicate: \textit{exists} = true]};
+
+\coordinate (m12) at ($(altbot)+(0,-0.55)$);
+\draw[reply] (m12 -| \xc,0) -- node[mlbl] {12.\ Show the anchored result} (m12 -| \xu,0);
+\coordinate (p2bot) at ($(m12)+(0,-0.2)$);
+
+% ------------------------------------------------------------- background
+\begin{scope}[on background layer]
+  \node[phase, fit={(p1top -| \xl,0) (p1bot -| \xrr,0)}] (P1) {};
+
+  \node[phase, fit={(p2top -| \xl,0) (p2bot -| \xrr,0)}] (P2) {};
+
+  \draw[life] (U.south) -- (p2bot -| \xu,0);
+  \draw[life] (C.south) -- (p2bot -| \xc,0);
+  \draw[life] (R.south) -- (p2bot -| \xr,0);
+  % activation of the registry during the call
+  \fill[boxfill, draw=edge, line width=0.4pt] ($(m6 -| \xr,0)+(-0.06,0)$) rectangle ($(m11 -| \xr,0)+(0.06,0)$);
+  % phase titles on top of the lifelines
+  \node[phasetitle, fill=bandfill, inner sep=1pt] at ($(P1.north west)+(2pt,-1.5pt)$) {Off-chain: applicant's device};
+  \node[phasetitle, fill=bandfill, inner sep=1pt] at ($(P2.north west)+(2pt,-1.5pt)$) {On-chain: public network};
+\end{scope}
+\end{tikzpicture}
+\end{document}
