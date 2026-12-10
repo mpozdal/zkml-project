@@ -15,11 +15,11 @@
 </head>
 <body>
 <h1>Prover scaling – browser</h1>
-<p>Groth16 proof generation (witness + prove) with snarkjs on the main thread, 20 runs per circuit after one warm-up run. Keep this tab in the foreground and do not use the computer while it runs.</p>
+<p>Groth16 proof generation (witness + prove) with snarkjs, which runs the prover in Web Workers, 20 runs per circuit after one warm-up run. The heap column is the main thread's JS heap only (Chrome), not the prover's memory. Keep this tab in the foreground and do not use the computer while it runs.</p>
 <button id="start">Start</button>
 <div id="status">Idle.</div>
 <table id="table">
-	<thead><tr><th>n</th><th>constraints</th><th>median ms</th><th>std ms</th><th>warm-up ms</th><th>peak JS heap MiB</th></tr></thead>
+	<thead><tr><th>n</th><th>constraints</th><th>median ms</th><th>std ms</th><th>warm-up ms</th><th>main-thread JS heap MiB</th></tr></thead>
 	<tbody></tbody>
 </table>
 <pre id="out"></pre>

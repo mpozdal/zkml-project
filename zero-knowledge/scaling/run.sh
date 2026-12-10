@@ -24,7 +24,7 @@ if [[ "${1:-}" != "--skip-setup" ]]; then
 	mkdir -p scaling/build scaling/keys
 	for n in "${NS[@]}"; do
 		circom "scaling/circuits/credit_n$n.circom" --r1cs --wasm -o scaling/build \
-			| tee "scaling/build/credit_n$n.compile.txt" | grep -E 'constraints' || true
+			| tee "scaling/build/credit_n$n.compile.txt" | grep -E 'constraints'
 		python3 - "$n" <<'EOF'
 import json, re, sys
 n = sys.argv[1]
