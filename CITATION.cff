@@ -18,6 +18,7 @@ authors:
 license: MIT
 repository-code: "https://github.com/mpozdal/zkml-project"
 version: "1.0.0"
+doi: "10.5281/zenodo.25071744"
 date-released: "2026-12-10"
 keywords:
   - zk-SNARK
