@@ -117,6 +117,13 @@ async function anchorBoth(variant: Variant, useMock: boolean, label: string): Pr
 }
 
 describe(`Gas measurement (hardfork ${HARDFORK}, ${RUNS} runs)`, function () {
+	// The versioned report is written only after a complete, successful run:
+	// a partial run (--grep) or a failure must not overwrite it.
+	let complete = true;
+	afterEach(function () {
+		if (this.currentTest?.state !== 'passed') complete = false;
+	});
+
 	for (const variant of VARIANTS) {
 		it(`${variant.version}: record with the Groth16 verifier and with the mock`, async function () {
 			for (let run = 0; run < RUNS; run += 1) {
@@ -162,6 +169,12 @@ describe(`Gas measurement (hardfork ${HARDFORK}, ${RUNS} runs)`, function () {
 	}
 
 	after(function () {
+		const expectedTests = VARIANTS.length + PLAIN.length;
+		const ran = this.test?.parent?.tests.filter((t) => t.state !== undefined).length ?? 0;
+		if (!complete || ran !== expectedTests) {
+			console.log(`\n      report not written (${ran}/${expectedTests} tests ran, complete = ${complete})`);
+			return;
+		}
 		const measurements: Record<string, number> = {};
 		for (const label of Object.keys(samples)) {
 			measurements[label] = samples[label][0];
@@ -195,8 +208,10 @@ describe(`Gas measurement (hardfork ${HARDFORK}, ${RUNS} runs)`, function () {
 				groth16: { deny: g0, approve: g1 },
 				mock: { deny: m0, approve: m1 },
 				verification: { deny: g0 - m0, approve: g1 - m1 },
+				// Only for approvals: the direct variant always records an approval
+				// (PlainScoring's score is positive), so a deny figure would compare
+				// different decisions.
 				breakEvenFeatures: {
-					deny: round1((g0 - intercept) / slope),
 					approve: round1((g1 - intercept) / slope),
 				},
 			};
