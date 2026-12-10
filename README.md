@@ -1,5 +1,7 @@
 # ZKML Credit Classifier
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25071744.svg)](https://doi.org/10.5281/zenodo.25071744)
+
 Master's thesis prototype: **Zero-Knowledge Machine Learning (ZKML)** for consumer credit scoring.
 
 A logistic regression model assesses creditworthiness **without putting raw financial features on-chain**. The applicant computes the decision and a Groth16 proof in the browser; a smart contract on Ethereum Sepolia only verifies the proof and anchors the public outcome.
@@ -203,6 +205,14 @@ zkml-credit-project/
 ├── web/                      # Angular app + public wasm/zkey/config
 └── netlify.toml
 ```
+
+## How to cite
+
+The code is archived on Zenodo. Cite the version used for the paper's results:
+
+> Pożdał, M. (2026). *zkml-project: zk-SNARK-verified private credit scoring on Ethereum* (Version v1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25071745
+
+The concept DOI [10.5281/zenodo.25071744](https://doi.org/10.5281/zenodo.25071744) always resolves to the latest version. GitHub's "Cite this repository" button gives the same metadata from `CITATION.cff`.
 
 ## License / academic use
 
