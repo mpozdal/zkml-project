@@ -16,6 +16,11 @@ import { network } from 'hardhat';
 // Scenario: the victim anchors their own positive credit decision (y = 1).
 // The attacker reads the proof from the public chain and tries to submit it
 // again from their own wallet to claim someone else's credit approval.
+//
+// The proof-hash check blocks an identical resubmission, but not a mauled
+// copy of the proof (see maul() below): in v1/v2 the attacker obtains the
+// victim's approval this way. v3 closes it by binding the proof to the
+// sender (V3Scenarios.test.ts).
 // ===========================================================================
 
 const ARTIFACTS = resolve(
@@ -64,6 +69,22 @@ async function expectRevert(call: Promise<unknown>, reason: string): Promise<voi
 	expect(threw, `expected revert "${reason}", but the transaction succeeded`).to.equal(true);
 }
 
+/**
+ * Groth16 proofs are malleable: (-A, -B, C) satisfies the same pairing
+ * equation, e(-A, -B) = e(A, B), so anyone can turn a valid proof into a
+ * different valid proof without knowing the witness. A replay check keyed on
+ * the proof bytes therefore only blocks byte-identical resubmissions.
+ */
+const BN254_P = 21888242871839275222246405745257275088696311157297823662689037894645226208583n;
+
+function maul<T extends { a: [bigint, bigint]; b: [[bigint, bigint], [bigint, bigint]] }>(p: T): T {
+	return {
+		...p,
+		a: [p.a[0], BN254_P - p.a[1]],
+		b: [p.b[0], [BN254_P - p.b[1][0], BN254_P - p.b[1][1]]],
+	};
+}
+
 async function deployWithRealVerifier() {
 	const { viem } = await network.create();
 
@@ -101,7 +122,7 @@ describe('Replay attack', function () {
 		expect(isApproved).to.equal(true);
 	});
 
-	it('REPLAY: the attacker cannot submit a captured proof', async function () {
+	it('REPLAY: the attacker cannot submit a byte-identical captured proof', async function () {
 		const { registry, victim, attacker } = await deployWithRealVerifier();
 
 		await registry.write.anchorCreditDecision(
@@ -144,6 +165,32 @@ describe('Replay attack', function () {
 		);
 	});
 
+	it('LIMITATION: a mauled copy (-A, -B, C) of an anchored proof is accepted (closed in v3)', async function () {
+		const { registry, victim, attacker } = await deployWithRealVerifier();
+
+		await registry.write.anchorCreditDecision(
+			[1n, proof.a, proof.b, proof.c, decision],
+			{ account: victim.account },
+		);
+
+		// A different byte string, so a different proofHash, yet still a valid proof.
+		const mauled = maul(proof);
+		await registry.write.anchorCreditDecision(
+			[1n, mauled.a, mauled.b, mauled.c, decision],
+			{ account: attacker.account },
+		);
+
+		const [isApproved, , exists] = await registry.read.userApplications([
+			attacker.account.address,
+			1n,
+		]);
+		expect(exists).to.equal(true);
+		expect(isApproved).to.equal(true);
+		console.log(
+			'\n      NOTE: the attacker anchors the victim\'s approval with a mauled proof - the proof-hash check is bypassed',
+		);
+	});
+
 	it('LIMITATION: the proof is not bound to the applicant address (closed in v3)', async function () {
 		const { registry, victim, attacker } = await deployWithRealVerifier();
 
@@ -161,7 +208,9 @@ describe('Replay attack', function () {
 		expect(exists).to.equal(true);
 		expect(isApproved).to.equal(true);
 
-		// The victim can no longer anchor their own decision.
+		// The victim's byte-identical proof is now rejected. (The victim could
+		// still anchor a mauled copy or a freshly generated proof, so they are
+		// not locked out; the attack lets the attacker take the decision.)
 		await expectRevert(
 			registry.write.anchorCreditDecision(
 				[1n, proof.a, proof.b, proof.c, decision],

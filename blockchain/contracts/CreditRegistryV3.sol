@@ -38,6 +38,9 @@ contract CreditRegistryV3 is Ownable, Pausable {
     mapping(address => mapping(uint256 => CreditApplication))
         public userApplications;
 
+    // Rejects only a byte-identical resubmission: Groth16 proofs are malleable
+    // ((-A, -B, C) is also valid). Reuse by another account is prevented by
+    // the sender check in anchorCreditDecision, not by this mapping.
     mapping(bytes32 => bool) public usedProofHashes;
 
     event CreditAnchored(
