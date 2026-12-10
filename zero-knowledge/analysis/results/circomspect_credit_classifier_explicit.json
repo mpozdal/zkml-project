@@ -3,7 +3,7 @@
   "version": "0.9.0",
   "level": "INFO",
   "source": "analysis/circuits/credit_classifier.circom",
-  "timeMs": 65,
+  "timeMs": 57,
   "total": 22,
   "byRule": {
     "CS0005": 2,

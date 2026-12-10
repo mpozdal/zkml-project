@@ -70,6 +70,22 @@ for v in "${VERSIONS[@]}"; do
 	fi
 done
 
+log "Circomspect: v2 before the 10-bit remainder bound (explicit variant only)"
+v=credit_classifier_v2_prefix
+sarif="$OUT/$v.explicit.circomspect.sarif"
+rm -f "$sarif"
+start=$(now_ms)
+circomspect -l INFO -s "$sarif" "analysis/circuits/$v.circom" >"$OUT/$v.explicit.circomspect.txt" 2>&1 || true
+elapsed=$(( $(now_ms) - start ))
+if [[ ! -s "$sarif" ]]; then
+	echo "ERROR: circomspect produced no SARIF for $v" >&2
+	exit 1
+fi
+echo "$v (explicit): $(sarif_summary "$sarif"), ${elapsed} ms"
+python3 analysis/prefix_result.py "$sarif" "$elapsed" \
+	"$(cargo install --list | awk '/^circomspect/ {print $2}' | tr -d 'v:')" \
+	"$RES/circomspect_${v}_explicit.json"
+
 log "Circomspect"
 CS_VERSION=$(cargo install --list | awk '/^circomspect/ {print $2}' | tr -d 'v:')
 for v in "${VERSIONS[@]}"; do
@@ -80,10 +96,17 @@ for v in "${VERSIONS[@]}"; do
 			src="analysis/circuits/$v.circom"; lib=()
 		fi
 		sarif="$OUT/$v.$kind.circomspect.sarif"
+		# A stale SARIF from an earlier run must never be re-recorded.
+		rm -f "$sarif"
 		start=$(now_ms)
+		# circomspect exits non-zero when it reports issues, so its status is
+		# not an error signal; a missing SARIF is.
 		circomspect -l INFO ${lib[@]+"${lib[@]}"} -s "$sarif" "$src" >"$OUT/$v.$kind.circomspect.txt" 2>&1 || true
 		elapsed=$(( $(now_ms) - start ))
-		[[ -f "$sarif" ]] || echo '{"runs":[]}' >"$sarif"
+		if [[ ! -s "$sarif" ]]; then
+			echo "ERROR: circomspect produced no SARIF for $src (see $OUT/$v.$kind.circomspect.txt)" >&2
+			exit 1
+		fi
 		summary=$(sarif_summary "$sarif")
 		echo "$v ($kind): $summary, ${elapsed} ms"
 		python3 - "$RES/circomspect_${v}_${kind}.json" "$summary" "$elapsed" "$CS_VERSION" "$src" <<'EOF'
@@ -106,14 +129,23 @@ if [[ $RUN_PICUS == 1 ]]; then
 			mv "$OUT/$v.r1cs" "$OUT/${v}_orig.r1cs"; mv "$OUT/$v.sym" "$OUT/${v}_orig.sym"
 		fi
 		start=$(now_ms)
+		status=0
 		docker run --rm --platform linux/amd64 -v "$PWD/$OUT":/work "$PICUS_IMAGE" \
 			timeout "$PICUS_WALL_LIMIT_S" ./run-picus --timeout "$PICUS_TIMEOUT_MS" --solver cvc5 \
 			--json "/work/$v.picus.json" "/work/${v}_orig.r1cs" \
-			>"$OUT/$v.picus.txt" 2>&1 || true
+			>"$OUT/$v.picus.txt" 2>&1 || status=$?
 		elapsed=$(( $(now_ms) - start ))
 		verdict=$(grep -E 'properly constrained|underconstrained|Cannot determine' "$OUT/$v.picus.txt" | tail -1 || true)
-		if [[ -z "$verdict" && $elapsed -ge $(( PICUS_WALL_LIMIT_S * 1000 )) ]]; then
-			verdict="no verdict within ${PICUS_WALL_LIMIT_S} s (wall-clock limit)"
+		if [[ -z "$verdict" ]]; then
+			# timeout(1) exits 124 when the wall-clock limit is hit; anything
+			# else without a verdict (Docker not running, image missing, crash)
+			# must not overwrite a stored result.
+			if [[ $status == 124 ]]; then
+				verdict="no verdict within ${PICUS_WALL_LIMIT_S} s (wall-clock limit)"
+			else
+				echo "ERROR: Picus produced no verdict for $v (exit $status, see $OUT/$v.picus.txt)" >&2
+				exit 1
+			fi
 		fi
 		echo "$v: ${verdict:-no verdict} (${elapsed} ms)"
 		python3 - "$RES/picus_${v}.json" "$verdict" "$elapsed" "$PICUS_TIMEOUT_MS" "$PICUS_IMAGE" <<'EOF'
