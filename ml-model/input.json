@@ -1,12 +1,12 @@
 {
     "client_input": [
-        "-240",
-        "-28",
-        "-870",
-        "-1015"
+        "-262",
+        "-58",
+        "-860",
+        "-1013"
     ],
     "expected_decision": "1",
-    "input_hash": "de4e4ff4912459c00624e8b616430416451f69f70392fe7996279d8dc7d41f0c",
+    "input_hash": "1d675aa8ed9c9fae1e6532635c3d9abeb6f7726209fcc2d88d5c41a99a740bc3",
     "output_hash": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
-    "model_hash": "b8941942071c111187c41debad6bbee8d9e242755f2e89d15db4847716d4966c"
+    "model_hash": "647f237585eb3591382bcb0143e5f145694176319208d26de6a153dd107b9f51"
 }

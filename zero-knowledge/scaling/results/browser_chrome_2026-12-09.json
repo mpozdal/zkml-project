@@ -1,0 +1,140 @@
+{
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "hardwareConcurrency": 8,
+  "deviceMemoryGB": 16,
+  "date": "2026-12-09T19:26:50.527Z",
+  "results": [
+    {
+      "n": 4,
+      "constraints": {
+        "nonLinear": 429,
+        "linear": 60,
+        "total": 489
+      },
+      "runs": 20,
+      "warmupMs": 154.4,
+      "totalMs": {
+        "median": 32.9,
+        "std": 2.8,
+        "mean": 33.3,
+        "min": 28.6,
+        "max": 38
+      },
+      "peakJsHeapBytes": 40581211,
+      "artifactSizesBytes": {
+        "wasm": 46561,
+        "zkey": 242513
+      }
+    },
+    {
+      "n": 8,
+      "constraints": {
+        "nonLinear": 813,
+        "linear": 113,
+        "total": 926
+      },
+      "runs": 20,
+      "warmupMs": 49.8,
+      "totalMs": {
+        "median": 44.1,
+        "std": 6,
+        "mean": 45.7,
+        "min": 39.5,
+        "max": 62.6
+      },
+      "peakJsHeapBytes": 49261266,
+      "artifactSizesBytes": {
+        "wasm": 48825,
+        "zkey": 461089
+      }
+    },
+    {
+      "n": 16,
+      "constraints": {
+        "nonLinear": 1581,
+        "linear": 221,
+        "total": 1802
+      },
+      "runs": 20,
+      "warmupMs": 74.8,
+      "totalMs": {
+        "median": 70.9,
+        "std": 6.2,
+        "mean": 72,
+        "min": 64.5,
+        "max": 83
+      },
+      "peakJsHeapBytes": 71551693,
+      "artifactSizesBytes": {
+        "wasm": 53191,
+        "zkey": 898881
+      }
+    },
+    {
+      "n": 32,
+      "constraints": {
+        "nonLinear": 3117,
+        "linear": 441,
+        "total": 3558
+      },
+      "runs": 20,
+      "warmupMs": 135.1,
+      "totalMs": {
+        "median": 122.6,
+        "std": 6.4,
+        "mean": 122.4,
+        "min": 111,
+        "max": 138.8
+      },
+      "peakJsHeapBytes": 93220239,
+      "artifactSizesBytes": {
+        "wasm": 62194,
+        "zkey": 1775745
+      }
+    },
+    {
+      "n": 64,
+      "constraints": {
+        "nonLinear": 6189,
+        "linear": 868,
+        "total": 7057
+      },
+      "runs": 20,
+      "warmupMs": 228.9,
+      "totalMs": {
+        "median": 209.5,
+        "std": 4.5,
+        "mean": 210,
+        "min": 202.9,
+        "max": 220.7
+      },
+      "peakJsHeapBytes": 62994910,
+      "artifactSizesBytes": {
+        "wasm": 79868,
+        "zkey": 3525313
+      }
+    },
+    {
+      "n": 150,
+      "constraints": {
+        "nonLinear": 14445,
+        "linear": 2020,
+        "total": 16465
+      },
+      "runs": 20,
+      "warmupMs": 644.3,
+      "totalMs": {
+        "median": 627.6,
+        "std": 12.7,
+        "mean": 629.7,
+        "min": 608.4,
+        "max": 653.1
+      },
+      "peakJsHeapBytes": 233352793,
+      "artifactSizesBytes": {
+        "wasm": 127074,
+        "zkey": 9097049
+      }
+    }
+  ]
+}

@@ -1,28 +1,28 @@
 {
   "runs": 20,
-  "warmupMs": 301.4,
+  "warmupMs": 190.8,
   "proveMs": {
-    "min": 36.8,
-    "median": 39,
-    "mean": 40,
-    "max": 49.6
+    "min": 26.9,
+    "median": 28.9,
+    "mean": 30,
+    "max": 42.6
   },
   "verifyLocalMs": {
-    "min": 12.6,
-    "median": 13.2,
-    "mean": 13.5,
-    "max": 16.5
+    "min": 8,
+    "median": 8.7,
+    "mean": 8.9,
+    "max": 10.6
   },
   "artifactSizesBytes": {
     "wasm": 42295,
-    "zkey": 118171,
-    "verificationKey": 2924
+    "zkey": 118178,
+    "verificationKey": 2925
   },
-  "peakHeapUsedBytes": 9955880,
-  "rssBytes": 203636736,
+  "peakHeapUsedBytes": 10236528,
+  "rssBytes": 186499072,
   "publicSignals": [
     "1"
   ],
-  "proofSizeBytes": 721,
-  "runtime": "node v26.0.0"
+  "proofSizeBytes": 722,
+  "runtime": "node v26.13.1"
 }

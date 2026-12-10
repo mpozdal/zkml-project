@@ -1,37 +1,40 @@
-# Atak C: fałszowanie świadka bez zmiany obwodu
+# Scenario III: witness forgery without changing the circuit
 
-Katalog zawiera materiał dowodowy do punktu 5.1.2 i 5.1.3 pracy: wykazanie
-niedookreślenia obwodu `credit_classifier.circom` oraz weryfikację poprawki.
+This directory holds the evidence for scenario III (Sections 5.1.2 and 5.1.3
+of the thesis): circuit `credit_classifier.circom` (v1) is under-constrained,
+and the fix in v2/v3 closes the gap.
 
-## Na czym polega podatność
+## The vulnerability
 
-Iloraz i reszta w dzieleniu ze znakiem są przypisywane strzałką `<--`, a wiąże
-je jedno równanie:
+In signed division, the quotient and remainder are assigned with `<--` and
+tied together by a single equation:
 
 ```
 absProd[i] === absQuot[i] * SCALE + absRem[i];
 ```
 
-Jedno równanie z dwiema niewiadomymi ma jeden stopień swobody: dla dowolnego
-`k` para `(absQuot - k, absRem + k * SCALE)` również je spełnia. Brakuje
-warunku `0 <= absRem < SCALE`, który czyni rozkład jednoznacznym. Dowodzący
-może więc przesunąć wynik modelu o wielokrotność `SCALE` i odwrócić decyzję.
+One equation in two unknowns leaves one degree of freedom: for any `k`, the
+pair `(absQuot - k, absRem + k * SCALE)` satisfies it as well. The condition
+`0 <= absRem < SCALE`, which would make the decomposition unique, is missing.
+The prover can therefore shift the model score by a multiple of `SCALE` and
+flip the decision.
 
-## Odtworzenie ataku
+## Reproducing the attack
 
-Obwód `credit_classifier_forged.circom` różni się od uczciwego **wyłącznie**
-treścią przypisań `<--`. Przypisania te nie tworzą ograniczeń, więc wynikowy
-plik R1CS jest identyczny co do bajtu, a oryginalne klucze pozostają ważne.
+`credit_classifier_forged.circom` differs from the honest circuit **only** in
+the bodies of the `<--` assignments. These assignments create no constraints,
+so the resulting R1CS file is byte-for-byte identical and the original keys
+remain valid.
 
 ```bash
-# 1. Potwierdzenie tożsamości układu ograniczeń
+# 1. Confirm the constraint systems are identical
 circom attack-witness/credit_classifier_forged.circom --r1cs --wasm \
   -l node_modules/circomlib -o attack-witness
 shasum -a 256 build/credit_classifier.r1cs \
   attack-witness/credit_classifier_forged.r1cs
-# oba skróty: 4b83693c5e464b5bff6ddfcb1ddf3b38cf803aeea7f84675338e2a2e978e0ada
+# both hashes: 99eead237e90fb30da85fb4422e0fbdfc4c4418b8e1caba8fc1e8fdded6b62b7
 
-# 2. Wygenerowanie sfałszowanego świadka i dowodu ORYGINALNYM kluczem
+# 2. Generate the forged witness and a proof with the ORIGINAL proving key
 cd attack-witness
 node credit_classifier_forged_js/generate_witness.js \
   credit_classifier_forged_js/credit_classifier_forged.wasm \
@@ -39,35 +42,41 @@ node credit_classifier_forged_js/generate_witness.js \
 npx snarkjs groth16 prove ../keys/credit_classifier_0001.zkey forged.wtns \
   forged_proof.json forged_public.json
 
-# 3. Weryfikacja ORYGINALNYM kluczem weryfikującym
+# 3. Verify with the ORIGINAL verification key
 npx snarkjs groth16 verify ../keys/verification_key.json \
   forged_public.json forged_proof.json
-# [INFO] snarkJS: OK!   -- przy y = 1, gdy uczciwy świadek daje y = 0
+# [INFO] snarkJS: OK!   -- with y = 1, while the honest witness gives y = 0
 ```
 
-Skutek w łańcuchu potwierdza test `blockchain/test/WitnessForgeryAttack.test.ts`:
-rzeczywisty kontrakt `Groth16Verifier` przyjmuje dowód, a `CreditRegistry`
-zapisuje zgodę kredytową, której model nie wystawił.
+The on-chain effect is confirmed by `blockchain/test/WitnessForgeryAttack.test.ts`:
+the real `Groth16Verifier` contract accepts the proof and `CreditRegistry`
+records a credit approval that the model never issued.
 
-## Weryfikacja poprawki
+## Verifying the fix
 
-Obwód `circuits/credit_classifier_v2.circom` dodaje ograniczenie zakresu reszty
-oraz ograniczenie zakresu ilorazu. Ten sam atak przeprowadzony wobec wersji 2
-(`credit_classifier_v2_forged.circom`) nie ma spełniającego przypisania:
+`circuits/credit_classifier_v2.circom` adds a range check on the remainder
+(a 10-bit decomposition followed by `LessThan(16)`) and a 32-bit bound on the
+quotient. The same attack against version 2 (`credit_classifier_v2_forged.circom`)
+has no satisfying assignment:
 
 ```bash
 cd attack-witness
 node credit_classifier_v2_forged_js/generate_witness.js \
   credit_classifier_v2_forged_js/credit_classifier_v2_forged.wasm \
   ../attack/input.json forged_v2.wtns
-# Error: Assert Failed. Error in template LessThan_2
+# Error: Assert Failed. Error in template Num2Bits_1
 ```
 
-Uczciwy świadek wobec wersji 2 nadal daje `y = 0`. Koszt poprawki: wzrost
-z 233 do 445 ograniczeń, wciąż w granicach konfiguracji o potędze 12.
+The 10-bit decomposition is required: with `LessThan(16)` alone, a remainder
+equal to `p - k` wraps around inside the comparator and passes
+(`credit_classifier_v2_negrem.circom`, input `input_negrem.json`). Circomspect
+reports this as "Inputs to LessThan need to be constrained".
 
-## Wdrożenie poprawki
+The honest witness still gives `y = 0` under version 2. Cost of the fix: from
+233 to 489 constraints (v3: 490), still within a 2^12 setup.
 
-Poprawka wymaga ponownej kompilacji, nowej drugiej fazy konfiguracji kluczy,
-nowego weryfikatora w Solidity oraz ponownego wdrożenia obu kontraktów, bo
-adres weryfikatora w `CreditRegistry` jest niemodyfikowalny.
+## Deploying the fix
+
+The fix requires recompilation, a new phase-2 key setup, a new Solidity
+verifier and redeployment of both contracts, because the verifier address in
+`CreditRegistry` is immutable.

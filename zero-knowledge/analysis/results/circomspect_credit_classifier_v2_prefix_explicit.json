@@ -1,0 +1,40 @@
+{
+  "tool": "circomspect",
+  "version": "0.9.0",
+  "level": "INFO",
+  "source": "analysis/circuits/credit_classifier_v2_prefix.circom",
+  "timeMs": 90,
+  "total": 24,
+  "byRule": {
+    "CS0005": 2,
+    "CS0004": 17,
+    "CS0003": 3,
+    "CS0014": 2
+  },
+  "byLevel": {
+    "warning": 4,
+    "note": 20
+  },
+  "warnings": [
+    {
+      "rule": "CS0005",
+      "line": 75,
+      "message": "Using the signal assignment operator `<--` does not constrain the assigned signal."
+    },
+    {
+      "rule": "CS0005",
+      "line": 76,
+      "message": "Using the signal assignment operator `<--` does not constrain the assigned signal."
+    },
+    {
+      "rule": "CS0014",
+      "line": 84,
+      "message": "Inputs to `LessThan` need to be constrained to ensure that they are non-negative"
+    },
+    {
+      "rule": "CS0014",
+      "line": 83,
+      "message": "Inputs to `LessThan` need to be constrained to ensure that they are non-negative"
+    }
+  ]
+}

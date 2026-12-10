@@ -1,0 +1,76 @@
+% Fig. 1: modules of the framework and the flow of artifacts between layers.
+% One IEEE column wide. Build: latexmk -pdf fig_architecture.tex
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+
+\definecolor{accent}{HTML}{1F5FA8}
+\definecolor{ink}{HTML}{222222}
+\definecolor{edge}{HTML}{6E6E6E}
+\definecolor{boxfill}{HTML}{F2F2F2}
+\definecolor{bandfill}{HTML}{FAFAFA}
+\definecolor{bandline}{HTML}{B5B5B5}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\fontsize{7}{8.4}\selectfont, text=ink,
+    box/.style={draw=edge, fill=boxfill, rounded corners=1.5pt, line width=0.5pt,
+                minimum width=1.95cm, text width=1.85cm, minimum height=0.78cm, align=center,
+                inner sep=2pt},
+    keybox/.style={box, draw=accent, line width=0.7pt},
+    flow/.style={-{Stealth[length=4pt,width=3.4pt]}, draw=edge, line width=0.55pt},
+    key/.style={-{Stealth[length=4.6pt,width=4pt]}, draw=accent, line width=1.1pt},
+    lbl/.style={font=\fontsize{6.3}{7.4}\selectfont, fill=white, inner sep=1pt,
+                text=ink!85, align=center},
+    band/.style={draw=bandline, fill=bandfill, rounded corners=2pt, line width=0.45pt,
+                 inner xsep=5pt, inner ysep=4pt},
+    bandtitle/.style={font=\fontsize{6.8}{8}\selectfont\bfseries, text=ink, anchor=north west,
+                      inner sep=0pt},
+]
+% Column positions and row (layer) positions.
+\def\xa{1.45} \def\xb{4.45} \def\xc{7.45}
+\def\ya{0} \def\yb{-1.95} \def\yc{-3.9} \def\yd{-5.85}
+
+% ---------------------------------------------------------------- nodes
+% 1. Model layer
+\node[box] (cfg)   at (\xa,\ya) {{\fontsize{6.2}{7}\selectfont\texttt{model\_config.json}}\\[-1pt]{\fontsize{6}{7}\selectfont weights, scaler}};
+\node[box] (train) at (\xb,\ya) {Training script\\[-1pt]{\fontsize{6}{7}\selectfont scikit-learn}};
+% 2. Circuit layer
+\node[box] (circ)  at (\xa,\yb) {Circom circuit\\[-1pt]{\fontsize{6}{7}\selectfont weights as constants}};
+\node[box] (art)   at (\xb,\yb) {R1CS, \texttt{.wasm},\\[-1pt]\texttt{.zkey}};
+\node[box] (vsol)  at (\xc,\yb) {Groth16 verifier\\[-1pt]{\fontsize{6}{7}\selectfont Solidity}};
+% 3. Client layer
+\node[box] (pre)   at (\xa,\yc) {Preprocessing\\[-1pt]{\fontsize{6}{7}\selectfont standardize,\\[-2pt]quantize}};
+\node[keybox] (prv) at (\xb,\yc) {SnarkJS prover\\[-1pt]{\fontsize{6}{7}\selectfont WebAssembly}};
+% 4. On-chain layer
+\node[keybox] (reg) at (\xb,\yd) {{\fontsize{6.4}{7}\selectfont\texttt{CreditRegistry}}};
+\node[box] (ver)   at (\xc,\yd) {{\fontsize{6.4}{7}\selectfont\texttt{Groth16Verifier}}};
+
+% ---------------------------------------------------------------- layers
+\begin{scope}[on background layer]
+  \node[band, minimum width=8.35cm, minimum height=1.3cm] (Lm) at (4.475,\ya+0.14) {};
+  \node[band, minimum width=8.35cm, minimum height=1.3cm] (Lc) at (4.475,\yb+0.14) {};
+  \node[band, minimum width=8.35cm, minimum height=1.3cm] (Lw) at (4.475,\yc+0.14) {};
+  \node[band, minimum width=8.35cm, minimum height=1.3cm] (Lo) at (4.475,\yd+0.14) {};
+  \node[bandtitle] at ($(Lm.north west)+(4pt,-2.5pt)$) {1.\ Model layer (Python)};
+  \node[bandtitle] at ($(Lc.north west)+(4pt,-2.5pt)$) {2.\ Circuit layer (Circom, SnarkJS)};
+  \node[bandtitle] at ($(Lw.north west)+(4pt,-2.5pt)$) {3.\ Client layer (Angular, browser)};
+  \node[bandtitle] at ($(Lo.north west)+(4pt,-2.5pt)$) {4.\ On-chain layer (Ethereum)};
+\end{scope}
+
+% ---------------------------------------------------------------- flows
+\draw[flow] (train) -- node[lbl, above=1pt] {export} (cfg);
+\draw[flow] (cfg) -- node[lbl, right=1pt] {weights, bias} (circ);
+\draw[flow] (circ) -- node[lbl, above=1pt] {compile,\\[-1pt]setup} (art);
+\draw[flow] (art) -- node[lbl, above=1pt] {export} (vsol);
+\draw[flow] (art) -- node[lbl, right=1pt] {witness generator,\\proving key} (prv);
+% scaler parameters go to the client along the left margin
+\draw[flow] (cfg.west) -- (0.12,\ya) |- node[lbl, pos=0.25, rotate=90, fill=white] {scaler parameters} (pre.west);
+\draw[flow] (pre) -- node[lbl, above=1pt] {features\\[-1pt]$x$ (private)} (prv);
+% deployment along the right column
+\draw[flow, dashed] (vsol) -- node[lbl, right=1pt, pos=0.5] {deploy\\(Hardhat\\Ignition)} (ver);
+\draw[flow] (reg) -- node[lbl, above=1pt, font=\fontsize{6}{7}\selectfont] {\texttt{verify-}\\[-1pt]\texttt{Proof}} (ver);
+% the only data that leaves the browser
+\draw[key] (prv) -- node[lbl, right=2pt, text=accent] {transaction:\\proof $\pi$, decision $y$} (reg);
+\end{tikzpicture}
+\end{document}

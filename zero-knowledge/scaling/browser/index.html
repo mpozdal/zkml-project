@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>zkML prover scaling – browser benchmark</title>
+<style>
+	body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 60rem; color: #222; }
+	button { font: inherit; padding: .4rem 1rem; }
+	table { border-collapse: collapse; margin-top: 1rem; }
+	th, td { border-bottom: 1px solid #ddd; padding: .25rem .75rem; text-align: right; }
+	th:first-child, td:first-child { text-align: left; }
+	#status { margin-top: 1rem; color: #555; }
+	pre { background: #f5f5f5; padding: 1rem; overflow: auto; max-height: 20rem; }
+</style>
+</head>
+<body>
+<h1>Prover scaling – browser</h1>
+<p>Groth16 proof generation (witness + prove) with snarkjs, which runs the prover in Web Workers, 20 runs per circuit after one warm-up run. The heap column is the main thread's JS heap only (Chrome), not the prover's memory. Keep this tab in the foreground and do not use the computer while it runs.</p>
+<button id="start">Start</button>
+<div id="status">Idle.</div>
+<table id="table">
+	<thead><tr><th>n</th><th>constraints</th><th>median ms</th><th>std ms</th><th>warm-up ms</th><th>main-thread JS heap MiB</th></tr></thead>
+	<tbody></tbody>
+</table>
+<pre id="out"></pre>
+
+<script src="/node_modules/snarkjs/build/snarkjs.min.js"></script>
+<script>
+const NS = [4, 8, 16, 32, 64, 150];
+const RUNS = Number(new URLSearchParams(location.search).get('runs') ?? 20);
+const status = (text) => (document.getElementById('status').textContent = text);
+
+function stats(samples) {
+	const s = [...samples].sort((a, b) => a - b);
+	const mean = s.reduce((a, v) => a + v, 0) / s.length;
+	const std = Math.sqrt(s.reduce((a, v) => a + (v - mean) ** 2, 0) / (s.length - 1));
+	const mid = Math.floor(s.length / 2);
+	const median = s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+	const r = (v) => Number(v.toFixed(1));
+	return { median: r(median), std: r(std), mean: r(mean), min: r(s[0]), max: r(s.at(-1)) };
+}
+
+async function bytes(url) {
+	const res = await fetch(url, { cache: 'no-store' });
+	if (!res.ok) throw new Error(`${url}: ${res.status}`);
+	return new Uint8Array(await res.arrayBuffer());
+}
+
+// performance.memory exists only in Chrome and reports the JS heap
+// (WebAssembly memory outside the heap is not included); sampled every 20 ms.
+let peakHeap = 0;
+const sampler = setInterval(() => {
+	if (performance.memory) peakHeap = Math.max(peakHeap, performance.memory.usedJSHeapSize);
+}, 20);
+
+async function benchOne(n) {
+	const wasm = await bytes(`/scaling/build/credit_n${n}_js/credit_n${n}.wasm`);
+	const zkey = await bytes(`/scaling/keys/credit_n${n}_final.zkey`);
+	const input = await (await fetch(`/scaling/inputs/input_n${n}.json`)).json();
+	const info = await (await fetch(`/scaling/build/credit_n${n}.info.json`)).json();
+
+	peakHeap = 0;
+	const prove = async () => {
+		const wtns = { type: 'mem' };
+		await snarkjs.wtns.calculate(input, { type: 'mem', data: wasm }, wtns);
+		return snarkjs.groth16.prove({ type: 'mem', data: zkey }, wtns);
+	};
+
+	const w0 = performance.now();
+	await prove();
+	const warmupMs = performance.now() - w0;
+
+	const times = [];
+	for (let i = 0; i < RUNS; i += 1) {
+		status(`n = ${n}: run ${i + 1}/${RUNS}`);
+		const t0 = performance.now();
+		await prove();
+		times.push(performance.now() - t0);
+	}
+	return {
+		n,
+		constraints: info,
+		runs: RUNS,
+		warmupMs: Number(warmupMs.toFixed(1)),
+		totalMs: stats(times),
+		peakJsHeapBytes: peakHeap || null,
+		artifactSizesBytes: { wasm: wasm.length, zkey: zkey.length },
+	};
+}
+
+document.getElementById('start').onclick = async () => {
+	document.getElementById('start').disabled = true;
+	const results = [];
+	const tbody = document.querySelector('#table tbody');
+	try {
+		for (const n of NS) {
+			const r = await benchOne(n);
+			results.push(r);
+			const row = tbody.insertRow();
+			for (const v of [n, r.constraints.total, r.totalMs.median, r.totalMs.std, r.warmupMs,
+				r.peakJsHeapBytes ? (r.peakJsHeapBytes / 2 ** 20).toFixed(0) : 'n/a']) {
+				row.insertCell().textContent = v;
+			}
+		}
+		const report = {
+			userAgent: navigator.userAgent,
+			hardwareConcurrency: navigator.hardwareConcurrency,
+			deviceMemoryGB: navigator.deviceMemory ?? null,
+			date: new Date().toISOString(),
+			results,
+		};
+		document.getElementById('out').textContent = JSON.stringify(report, null, 2);
+		const res = await fetch('/results', { method: 'POST', body: JSON.stringify(report) });
+		status(res.ok ? `Done. Saved: ${await res.text()}` : 'Done, but saving failed – copy the JSON below.');
+	} catch (err) {
+		status(`Error: ${err.message}`);
+		throw err;
+	} finally {
+		clearInterval(sampler);
+	}
+};
+</script>
+</body>
+</html>

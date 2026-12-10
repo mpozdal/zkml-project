@@ -4,25 +4,25 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// ARTEFAKT BADAWCZY - NIE JEST CZESCIA SYSTEMU PRODUKCYJNEGO
+// RESEARCH ARTIFACT - NOT PART OF THE PRODUCTION SYSTEM
 // ===========================================================================
-// Kopia CreditClassifier z jedna zmieniona waga, uzywana wylacznie do
-// zasymulowania ataku polegajacego na podmianie wag modelu.
+// A copy of CreditClassifier with one weight changed, used only to simulate
+// the model weight substitution attack.
 //
-// Waga cechy "duration" zostala odwrocona: -274 -> +274. Napastnik udaje,
-// ze dlugi okres kredytowania podnosi wiarygodnosc zamiast ja obnizac.
-// Dzieki temu wniosek odrzucany przez uczciwy model (score -534) zostaje
-// zaakceptowany przez model podmieniony (score +562).
+// The sign of the "duration" weight is flipped: -269 -> +269, so a long credit
+// duration raises creditworthiness instead of lowering it. An application
+// rejected by the honest model (score -544) is therefore approved by the
+// substituted model (score +532).
 //
-// Tablica wNeg musi isc w parze ze znakami w tablicy w.
+// The wNeg array must match the signs in the w array.
 // ===========================================================================
 template CreditClassifierTampered() {
 
     signal input x[4];
     signal output y;
 
-    var w[4] = [274, -236, -189, 359];
-    var b = 916;
+    var w[4] = [269, -242, -189, 360];
+    var b = 906;
     var SCALE = 1000;
 
     component xBits[4];

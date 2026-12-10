@@ -105,8 +105,10 @@
         <li><code class="text-sm">exists</code> — this application ID is already taken for this wallet</li>
       </ul>
       <p class="mt-4 text-sm text-slate-600">
-        A separate <code class="text-xs">usedProofHashes</code> mapping blocks anchoring the same proof a second time,
-        from any account and under any application ID.
+        A separate <code class="text-xs">usedProofHashes</code> mapping rejects a byte-identical resubmission of an
+        anchored proof. It is not full replay protection: Groth16 proofs are malleable, so a modified copy of the same
+        proof has a different hash and is accepted from any account. The sender-bound circuit (v3) closes this by
+        checking the applicant address inside the proof against the transaction sender.
       </p>
       <p class="mt-4 text-sm text-slate-500">
         After anchoring, the UI shows the proof hash and application ID. On Etherscan, use

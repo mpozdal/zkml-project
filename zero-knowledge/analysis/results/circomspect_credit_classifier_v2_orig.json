@@ -1,0 +1,10 @@
+{
+  "tool": "circomspect",
+  "version": "0.9.0",
+  "level": "INFO",
+  "source": "circuits/credit_classifier_v2.circom",
+  "timeMs": 37,
+  "total": 0,
+  "byRule": {},
+  "byLevel": {}
+}

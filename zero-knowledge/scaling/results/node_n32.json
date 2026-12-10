@@ -1,0 +1,55 @@
+{
+  "n": 32,
+  "runs": 20,
+  "constraints": {
+    "nonLinear": 3117,
+    "linear": 441,
+    "total": 3558
+  },
+  "warmupMs": 259.6,
+  "witnessMs": {
+    "median": 9.4,
+    "std": 0.6,
+    "mean": 9.6,
+    "min": 8.9,
+    "max": 11.1
+  },
+  "proveMs": {
+    "median": 120.7,
+    "std": 10.5,
+    "mean": 123.7,
+    "min": 112.7,
+    "max": 157.5
+  },
+  "totalMs": {
+    "median": 129.8,
+    "std": 10.9,
+    "mean": 133.2,
+    "min": 122.3,
+    "max": 168
+  },
+  "verifyLocalMs": {
+    "median": 8.4,
+    "std": 0.8,
+    "mean": 8.7,
+    "min": 7.9,
+    "max": 10.4
+  },
+  "peakRssBytes": 529776640,
+  "artifactSizesBytes": {
+    "wasm": 62194,
+    "zkey": 1775745,
+    "verificationKey": 2928
+  },
+  "publicSignals": [
+    "1"
+  ],
+  "environment": {
+    "runtime": "node v26.13.1",
+    "snarkjs": "0.7.6",
+    "cpu": "Apple M1",
+    "cores": 8,
+    "ramBytes": 17179869184,
+    "os": "darwin 27.2.0"
+  }
+}

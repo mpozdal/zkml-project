@@ -15,7 +15,7 @@ from sklearn.preprocessing import StandardScaler
 # =========================================================
 
 SCALE = 1000
-MODEL_VERSION = "v1-logreg-credit-zk"
+MODEL_VERSION = "v2-logreg-credit-zk"
 
 FEATURE_NAMES = [
     "duration",
@@ -52,24 +52,20 @@ print(f"Dataset size: {len(df)}")
 # PREPROCESSING
 # =========================================================
 
-print("[2] Scaling features...")
+print("[2] Splitting and scaling features...")
 
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X_raw)
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X_scaled,
-    y,
-    test_size=0.2,
-    random_state=42
-)
-
-_, X_test_raw, _, _ = train_test_split(
+# Split first, then fit the scaler ONLY on the training part, so that
+# test-set statistics do not leak into the model.
+X_train_raw, X_test_raw, y_train, y_test = train_test_split(
     X_raw,
     y,
     test_size=0.2,
     random_state=42
 )
+
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train_raw)
+X_test = scaler.transform(X_test_raw)
 
 
 # =========================================================
@@ -166,7 +162,7 @@ score_int = (
     + bias_int
 )
 
-decision = 1 if score_int > 0 else 0
+decision = 1 if score_int >= 0 else 0  # same threshold as the circuit
 
 print("Fixed-point score:", score_int)
 print("Decision:", decision)
@@ -186,10 +182,15 @@ output_hash = hashlib.sha256(
     str(decision).encode()
 ).hexdigest()
 
+# The hash also covers the scaler parameters and SCALE: changing them changes
+# the circuit input (and thus the decision) even with the same weights.
 model_hash = hashlib.sha256(
     json.dumps({
         "weights": weights_int,
-        "bias": bias_int
+        "bias": bias_int,
+        "scale": SCALE,
+        "scalerMean": scaler.mean_.tolist(),
+        "scalerScale": scaler.scale_.tolist()
     }).encode()
 ).hexdigest()
 

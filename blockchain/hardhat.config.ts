@@ -22,9 +22,20 @@ export default defineConfig({
 				enabled: true,
 				runs: 200,
 			},
+			// Explicit: the default target of solc 0.8.29. Execution (the network
+			// hardfork) is set separately in networks.default.
+			evmVersion: 'cancun',
 		},
 	},
 	networks: {
+		// Local network used by the tests and gas measurements. The hardfork is
+		// set explicitly because gas costs depend on the fee schedule of the EVM
+		// version. Default: Osaka (the current Ethereum mainnet hardfork);
+		// GAS_HARDFORK repeats the measurement, e.g. for 'prague'.
+		default: {
+			type: 'edr-simulated',
+			hardfork: process.env.GAS_HARDFORK ?? 'osaka',
+		},
 		sepolia: {
 			type: 'http',
 			url: process.env.SEPOLIA_URL ?? '',
