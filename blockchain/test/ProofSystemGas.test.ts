@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { expect } from 'chai';
 import hre, { network } from 'hardhat';
-import { encodeFunctionData, hexToBytes, type Abi, type Hex } from 'viem';
+import { decodeFunctionResult, encodeFunctionData, hexToBytes, type Abi, type Hex } from 'viem';
 
 // ===========================================================================
 // Items 7 and 12: on-chain verification cost of Groth16, Plonk and fflonk
@@ -20,6 +20,7 @@ import { encodeFunctionData, hexToBytes, type Abi, type Hex } from 'viem';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ZK = resolve(HERE, '../../zero-knowledge');
 const RUNS = Number(process.env.GAS_RUNS ?? 8);
+const MEASURE_GAS_LIMIT = 3_000_000n;
 const HARDFORK =
 	(hre.config.networks.default as { hardfork?: string }).hardfork ?? 'unknown';
 const REPORT = resolve(
@@ -94,6 +95,13 @@ function single(values: number[], label: string): number {
 }
 
 describe(`Items 7, 12: Groth16 / Plonk / fflonk / BLS12-381, circuit v3 (hardfork ${HARDFORK}, ${RUNS} runs)`, function () {
+	// The versioned report is written only after a complete, successful run:
+	// a partial run (--grep) or a failure must not overwrite it.
+	let complete = true;
+	afterEach(function () {
+		if (this.currentTest?.state !== 'passed') complete = false;
+	});
+
 	const report: Record<string, unknown> = {};
 
 	for (const system of Object.keys(CONTRACTS) as System[]) {
@@ -126,10 +134,25 @@ describe(`Items 7, 12: Groth16 / Plonk / fflonk / BLS12-381, circuit v3 (hardfor
 					const bad = await publicClient.readContract({ address, abi, functionName: 'verifyProof', args: tampered });
 					expect(bad, `${system} ${name}: the verifier accepted a changed public signal`).to.equal(false);
 
+					// An explicit, generous gas limit is required: with the estimated
+					// limit the 63/64 rule starves the verifier's staticcall to the
+					// pairing precompile, and verifyProof returns false without
+					// reverting, so a failed verification would be measured.
 					const data = encodeFunctionData({ abi, functionName: 'verifyProof', args });
-					const hash = await sender.sendTransaction({ to: address, data });
+					const hash = await sender.sendTransaction({ to: address, data, gas: MEASURE_GAS_LIMIT });
 					const receipt = await publicClient.waitForTransactionReceipt({ hash });
 					expect(receipt.status).to.equal('success');
+					// The measured transaction itself must return true: replay it at
+					// the same gas limit against the pre-transaction state.
+					const replay = await publicClient.call({
+						to: address,
+						data,
+						gas: MEASURE_GAS_LIMIT,
+						account: sender.account.address,
+						blockNumber: receipt.blockNumber - 1n,
+					});
+					const measuredOk = decodeFunctionResult({ abi, functionName: 'verifyProof', data: replay.data as Hex });
+					expect(measuredOk, `${system} ${name}: the measured transaction did not verify`).to.equal(true);
 
 					const gas = Number(receipt.gasUsed);
 					const cd = calldataGas(data);
@@ -149,6 +172,12 @@ describe(`Items 7, 12: Groth16 / Plonk / fflonk / BLS12-381, circuit v3 (hardfor
 	}
 
 	after(function () {
+		const expectedTests = Object.keys(CONTRACTS).length;
+		const ran = this.test?.parent?.tests.filter((t) => t.state !== undefined).length ?? 0;
+		if (!complete || ran !== expectedTests) {
+			console.log(`\n      report not written (${ran}/${expectedTests} tests ran, complete = ${complete})`);
+			return;
+		}
 		const out = {
 			hardfork: HARDFORK,
 			runs: RUNS,
