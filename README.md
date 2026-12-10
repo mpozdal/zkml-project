@@ -13,7 +13,7 @@ A logistic regression model assesses creditworthiness **without putting raw fina
 | --- | --- |
 | Private inputs | Features stay in the browser as Circom private witnesses `x[4]`; only public bit `y` (approve / deny) is revealed |
 | Bound model | Weights, bias and `SCALE` are **circuit constants**, not witness inputs — changing the model requires a new verifier |
-| On-chain anchor | `CreditRegistry` verifies Groth16, stores decision + `proofHash`, blocks proof replay |
+| On-chain anchor | `CreditRegistry` verifies Groth16, stores decision + `proofHash`; `CreditRegistryV3` also binds the proof to the sender |
 | Measurable claims | Attack suite (H1), gas vs direct on-chain scoring (H2), replay resistance (H3), prover timing |
 
 This is a research prototype on the public **German Credit** dataset (4 features). It does **not** attest that form values are true bank data, and StandardScaler runs in the client **outside** the circuit.
@@ -26,7 +26,7 @@ This is a research prototype on the public **German Credit** dataset (4 features
 | v2 | `circuits/credit_classifier_v2.circom` | 489 | Remainder range check: 10-bit decomposition + `LessThan(16)`, and a 32-bit quotient bound. |
 | v3 | `circuits/credit_classifier_v3.circom` | 490 | v2 + applicant address as a second public signal (bound by a quadratic constraint). `CreditRegistryV3` accepts a proof only from that address, which closes front-running. |
 
-The web app and the Sepolia deployment still use v1; v2/v3 are evaluated in the test suite.
+The web app and the Sepolia deployment still use v1 **with the weights before the scaler fix** (`web/public/model_config.json`, `.wasm`, `.zkey`). The committed `Verifier.sol` and keys are rebuilt for the new weights, so redeploying the contracts requires copying the new `model_config.json`, `credit_classifier.wasm` and `credit_classifier_0001.zkey` into `web/public` as well. v2/v3 are evaluated in the test suite.
 
 ## System architecture
 
@@ -67,14 +67,14 @@ Per `(userAddress, applicationId)`:
 | `proofHash` | `keccak256(abi.encode(proofA, proofB, proofC, publicSignals))` — audit link |
 | `exists` | Application ID already used for this wallet |
 
-`usedProofHashes` prevents anchoring the same proof twice (from another account or ID). The full proof remains in transaction calldata.
+`usedProofHashes` rejects a byte-identical resubmission of an anchored proof. It does **not** stop replay on its own: Groth16 proofs are malleable, and `(-A, -B, C)` is a different, equally valid proof with a different hash. In v3 the sender check stops other accounts from reusing a proof, but an applicant can anchor their own decision under several application IDs (as they could with a freshly generated proof); in v1/v2 a mauled copy is accepted from any account (`ReplayAttack.test.ts`). The full proof remains in transaction calldata.
 
 ## Security model (short)
 
-- **Protected:** forging a decision that does not match the **deployed** circuit/weights; reading private `x` from the chain; reusing a captured proof after it was anchored.
+- **Protected:** forging a decision that does not match the **deployed** circuit/weights (v2/v3); reading private `x` from the chain; reusing another applicant's proof (v3 only: the proof is bound to the sender).
 - **Not protected by ZK alone:** lying about raw form values; swapping client preprocessing; deploying a **new** verifier+registry with different weights; linking wallet address ↔ credit decision.
-- **Front-running** an unconfirmed proof in the mempool succeeds against v1/v2 and is rejected by v3 (sender-bound proofs).
-- **v1 is under-constrained** (witness forgery); v2/v3 close it. Circomspect flags the v1 issue and, before the 10-bit bound was added, also the v2 comparator input (see `zero-knowledge/analysis/`).
+- **Replay and front-running:** in v1/v2 an attacker can front-run a pending proof, or replay an anchored one after negating `A` and `B` (Groth16 malleability), and take the applicant's decision. v3 rejects both because the applicant address is a public signal checked against `msg.sender`.
+- **v1 is under-constrained** (witness forgery); v2/v3 close it. Circomspect (on variants with the anonymous `IsZero()` written out; on the original files it reports nothing) warns about the `<--` assignments of `absQuot`/`absRem` in all three versions: the warning is a true positive only in v1, which manual triage and the forged proof establish. Before the 10-bit bound was added, it also flagged the unconstrained `LessThan` input in v2 (`analysis/results/circomspect_credit_classifier_v2_prefix_explicit.json`).
 
 Attack experiments and hypothesis checks live in:
 
@@ -106,7 +106,9 @@ cp model_config.json ../web/public/model_config.json
 
 After changing weights: update the Circom constants, rebuild keys/verifier, redeploy.
 
-### 2. Build ZK artifacts (optional — already in `web/public/`)
+### 2. Build ZK artifacts
+
+`web/public/` still holds the v1 artifacts built **before** the scaler fix, which match the contracts currently on Sepolia, not the committed `Verifier.sol`. Before redeploying (step 3), copy the new artifacts into `web/public/` (step 1's `cp model_config.json` and the two `cp` lines below); otherwise every proof from the app is rejected.
 
 ```bash
 cd zero-knowledge
@@ -204,6 +206,6 @@ zkml-credit-project/
 
 ## License / academic use
 
-MIT (see `LICENSE`), except the Solidity verifiers generated by SnarkJS (`blockchain/contracts/Verifier*.sol`, `blockchain/contracts/verifiers/`), which carry SnarkJS's GPL-3.0 header.
+MIT (see `LICENSE`), except the Solidity verifiers generated by SnarkJS, which carry SnarkJS's GPL-3.0 header: `blockchain/contracts/Verifier.sol`, `VerifierV2.sol`, `VerifierV3.sol`, and `blockchain/contracts/verifiers/PlonkVerifierV3.sol`, `FflonkVerifierV3.sol`. The BLS12-381 verifier (`verifiers/Groth16VerifierBLS12381V3.sol`) is generated by this project's `zero-knowledge/bls12381/gen-verifier.mjs` and is MIT.
 
 Built as a master's thesis demonstration of ZKML in finance and as the artifact of the accompanying paper. Use and cite accordingly; not a production credit-decision system.
