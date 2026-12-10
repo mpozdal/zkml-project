@@ -18,10 +18,12 @@ PTAU="keys/pot12_final.ptau"
 CONTRACTS="../blockchain/contracts"
 
 # Entropy is passed explicitly only so that the script does not prompt for
-# it. snarkjs still mixes in randomness, so every run produces new keys (and
-# therefore new Verifier*.sol files and proofs). Constraint systems (R1CS) and
-# public signals are deterministic. Gas measurements use the versioned
-# proofs, not regenerated ones.
+# it. snarkjs still mixes in randomness, so every run produces new keys and
+# OVERWRITES the versioned Verifier*.sol files and proofs in attack/,
+# attack-v2/ and attack-v3/, which the gas benchmark reads. Constraint
+# systems (R1CS) and public signals are deterministic; verification gas is
+# unchanged, but calldata bytes (and hence total transaction gas) differ by
+# a few tens of gas from the published gas-benchmark*.json.
 ENTROPY="zkml-credit-research-artifact"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -33,9 +35,40 @@ setup_groth16() { # r1cs  out_prefix
 }
 
 prove() { # wasm zkey input proof public [wtns]
-	local wtns="${6:-$(mktemp -t wtns).wtns}"
-	$SNARKJS wtns calculate "$1" "$3" "$wtns" >/dev/null
-	$SNARKJS groth16 prove "$2" "$wtns" "$4" "$5" >/dev/null
+	# Without an explicit witness path, use a private temporary file and
+	# remove it afterwards (mktemp needs the XXXXXX template on GNU/Linux).
+	local wtns tmp="" status=0
+	if [[ -n "${6:-}" ]]; then
+		wtns="$6"
+	else
+		tmp=$(mktemp "${TMPDIR:-/tmp}/wtns.XXXXXX")
+		wtns="$tmp"
+		# Also on Ctrl-C / SIGTERM: remove the witness, then exit.
+		trap 'rm -f "$tmp"; exit 130' INT TERM
+	fi
+	# The temporary file holds the full private witness: remove it on failure too.
+	{ $SNARKJS wtns calculate "$1" "$3" "$wtns" >/dev/null &&
+		$SNARKJS groth16 prove "$2" "$wtns" "$4" "$5" >/dev/null; } || status=$?
+	if [[ -n "$tmp" ]]; then
+		rm -f "$tmp"
+		trap - INT TERM
+	fi
+	return "$status"
+}
+
+# Succeeds only if witness generation fails on a circuit assertion. Any other
+# error (missing file, wrong input signal name) aborts the script instead of
+# being mistaken for the circuit rejecting a forged witness.
+expect_assert_failure() { # wasm input out_wtns
+	local log
+	if log=$($SNARKJS wtns calculate "$1" "$2" "$3" 2>&1); then
+		return 1
+	fi
+	if ! grep -q "Assert Failed" <<<"$log"; then
+		echo "ERROR: witness generation failed for another reason:" >&2
+		echo "$log" | head -5 >&2
+		exit 1
+	fi
 }
 
 # ---------------------------------------------------------------- v1
@@ -111,11 +144,15 @@ cp attack-witness/forged_public.json attack/forged_public.json
 log "attack-witness: the same attack against v2 (failure expected)"
 circom circuits/credit_classifier_v2.circom --r1cs --wasm $LIB -o attack-witness
 circom attack-witness/credit_classifier_v2_forged.circom --r1cs --wasm $LIB -o attack-witness
+if ! cmp -s attack-witness/credit_classifier_v2.r1cs attack-witness/credit_classifier_v2_forged.r1cs; then
+	echo "ERROR: the forged v2 circuit R1CS differs from v2" >&2
+	exit 1
+fi
 $SNARKJS wtns calculate attack-witness/credit_classifier_v2_js/credit_classifier_v2.wasm \
 	attack/input.json attack-witness/honest_v2.wtns >/dev/null
 $SNARKJS wtns export json attack-witness/honest_v2.wtns attack-witness/honest_v2_w.json >/dev/null
-if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_forged_js/credit_classifier_v2_forged.wasm \
-	attack/input.json attack-witness/forged_v2.wtns >/dev/null 2>&1; then
+if ! expect_assert_failure attack-witness/credit_classifier_v2_forged_js/credit_classifier_v2_forged.wasm \
+	attack/input.json attack-witness/forged_v2.wtns; then
 	echo "ERROR: v2 accepted the forged witness" >&2
 	exit 1
 fi
@@ -127,8 +164,8 @@ if ! cmp -s attack-witness/credit_classifier_v2.r1cs attack-witness/credit_class
 	echo "ERROR: the negative-remainder circuit R1CS differs from v2" >&2
 	exit 1
 fi
-if $SNARKJS wtns calculate attack-witness/credit_classifier_v2_negrem_js/credit_classifier_v2_negrem.wasm \
-	attack-witness/input_negrem.json attack-witness/negrem.wtns >/dev/null 2>&1; then
+if ! expect_assert_failure attack-witness/credit_classifier_v2_negrem_js/credit_classifier_v2_negrem.wasm \
+	attack-witness/input_negrem.json attack-witness/negrem.wtns; then
 	echo "ERROR: v2 accepted the negative-remainder witness" >&2
 	exit 1
 fi
@@ -162,6 +199,12 @@ fs.writeFileSync('attack-v3/input_victim.json', JSON.stringify({ x: x('build/inp
 "
 prove $V3_WASM $V3_ZKEY attack-v3/input_honest.json attack-v3/proof_honest.json attack-v3/public_honest.json
 prove $V3_WASM $V3_ZKEY attack-v3/input_victim.json attack-v3/proof_victim.json attack-v3/public_victim.json
+# ProofSystemGas.test.ts checks the Groth16 calldata against VerifierV3, so it
+# must be exported from the new proofs too (as scripts/proof-systems.sh does).
+for name in honest victim; do
+	$SNARKJS zkey export soliditycalldata "attack-v3/public_$name.json" \
+		"attack-v3/proof_$name.json" >"proof-systems/calldata_groth16_$name.txt"
+done
 
 log "attack-v3: model with a substituted weight (scenario II)"
 circom attack-v3/credit_classifier_v3_tampered.circom --r1cs --wasm $LIB -o attack-v3
@@ -179,8 +222,8 @@ if ! cmp -s attack-v3/credit_classifier_v3.r1cs attack-v3/credit_classifier_v3_f
 	echo "ERROR: the forged circuit R1CS differs from v3" >&2
 	exit 1
 fi
-if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_forged_js/credit_classifier_v3_forged.wasm \
-	attack-v3/input_honest.json attack-v3/forged.wtns >/dev/null 2>&1; then
+if ! expect_assert_failure attack-v3/credit_classifier_v3_forged_js/credit_classifier_v3_forged.wasm \
+	attack-v3/input_honest.json attack-v3/forged.wtns; then
 	echo "ERROR: v3 accepted the forged witness" >&2
 	exit 1
 fi
@@ -192,8 +235,8 @@ if ! cmp -s attack-v3/credit_classifier_v3.r1cs attack-v3/credit_classifier_v3_n
 	echo "ERROR: the negative-remainder circuit R1CS differs from v3" >&2
 	exit 1
 fi
-if $SNARKJS wtns calculate attack-v3/credit_classifier_v3_negrem_js/credit_classifier_v3_negrem.wasm \
-	attack-v3/input_negrem.json attack-v3/negrem.wtns >/dev/null 2>&1; then
+if ! expect_assert_failure attack-v3/credit_classifier_v3_negrem_js/credit_classifier_v3_negrem.wasm \
+	attack-v3/input_negrem.json attack-v3/negrem.wtns; then
 	echo "ERROR: v3 accepted the negative-remainder witness" >&2
 	exit 1
 fi
