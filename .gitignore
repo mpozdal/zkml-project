@@ -72,3 +72,9 @@ figures/.venv/
 # Item 12: BLS12-381 (local ceremony and compilation artifacts)
 zero-knowledge/bls12381/build/
 zero-knowledge/bls12381/keys/
+
+# LaTeX build files of the TikZ figures
+figures/*.aux
+figures/*.log
+figures/*.fls
+figures/*.fdb_latexmk
