@@ -12,7 +12,8 @@
  * Usage: node scaling/gen-circuits.mjs   (from the zero-knowledge directory)
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export const FEATURE_COUNTS = [4, 8, 16, 32, 64, 150];
 
@@ -67,7 +68,9 @@ function generate(n, template) {
 	return source;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compare real paths: a URL-encoded path (spaces, non-ASCII) or a symlinked
+// checkout would otherwise skip generation silently.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
 	const template = readFileSync('circuits/credit_classifier_v2.circom', 'utf8');
 	mkdirSync('scaling/circuits', { recursive: true });
 	mkdirSync('scaling/inputs', { recursive: true });
