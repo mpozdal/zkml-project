@@ -1,19 +1,450 @@
 {
-  "measurements": {
-    "Groth16, decyzja odmowna (y = 0)": 314837,
-    "Groth16, decyzja pozytywna (y = 1)": 334761,
-    "makieta, decyzja odmowna (y = 0)": 128540,
-    "makieta, decyzja pozytywna (y = 1)": 148464,
-    "bezposredni rachunek, n =  4 cech": 118989,
-    "bezposredni rachunek, n =  8 cech": 124373,
-    "bezposredni rachunek, n = 16 cech": 135142,
-    "bezposredni rachunek, n = 32 cech": 156680,
-    "bezposredni rachunek, n = 64 cech": 199760
+  "hardfork": "osaka",
+  "runs": 8,
+  "identicalAcrossRuns": true,
+  "solc": "0.8.29",
+  "perVersion": {
+    "v1": {
+      "groth16": {
+        "deny": 314825,
+        "approve": 334761
+      },
+      "mock": {
+        "deny": 128528,
+        "approve": 148464
+      },
+      "verification": {
+        "deny": 186297,
+        "approve": 186297
+      },
+      "breakEvenFeatures": {
+        "approve": 164.3
+      }
+    },
+    "v2": {
+      "groth16": {
+        "deny": 314849,
+        "approve": 334761
+      },
+      "mock": {
+        "deny": 128552,
+        "approve": 148464
+      },
+      "verification": {
+        "deny": 186297,
+        "approve": 186297
+      },
+      "breakEvenFeatures": {
+        "approve": 164.3
+      }
+    },
+    "v3": {
+      "groth16": {
+        "deny": 322009,
+        "approve": 341933
+      },
+      "mock": {
+        "deny": 129087,
+        "approve": 149011
+      },
+      "verification": {
+        "deny": 192922,
+        "approve": 192922
+      },
+      "breakEvenFeatures": {
+        "approve": 169.6
+      }
+    },
+    "v1-packed": {
+      "groth16": {
+        "deny": 291096,
+        "approve": 291132
+      },
+      "mock": {
+        "deny": 104799,
+        "approve": 104835
+      },
+      "verification": {
+        "deny": 186297,
+        "approve": 186297
+      },
+      "breakEvenFeatures": {
+        "approve": 164.3
+      }
+    },
+    "v3-packed": {
+      "groth16": {
+        "deny": 298280,
+        "approve": 298304
+      },
+      "mock": {
+        "deny": 105358,
+        "approve": 105382
+      },
+      "verification": {
+        "deny": 192922,
+        "approve": 192922
+      },
+      "breakEvenFeatures": {
+        "approve": 169.6
+      }
+    }
+  },
+  "packingSavings": {
+    "v1": {
+      "Groth16, deny (y = 0)": 23729,
+      "Groth16, approve (y = 1)": 43629,
+      "mock, deny (y = 0)": 23729,
+      "mock, approve (y = 1)": 43629
+    },
+    "v3": {
+      "Groth16, deny (y = 0)": 23729,
+      "Groth16, approve (y = 1)": 43629,
+      "mock, deny (y = 0)": 23729,
+      "mock, approve (y = 1)": 43629
+    }
   },
   "plainCostModel": {
     "gasPerFeature": 1346,
     "fixedCost": 113603
   },
-  "breakEvenFeatureCount": 165,
-  "note": "Pomiar w emulatorze Hardhat. Koszt wariantu bezposredniego zawiera takze koszt danych wywolania rosnacy z liczba cech oraz skrot wejscia jako kotwice audytowa."
+  "plainPackedCostModel": {
+    "gasPerFeature": 1346,
+    "fixedCost": 69974
+  },
+  "measurements": {
+    "v1 Groth16, deny (y = 0)": 314825,
+    "v1 Groth16, approve (y = 1)": 334761,
+    "v1 mock, deny (y = 0)": 128528,
+    "v1 mock, approve (y = 1)": 148464,
+    "v2 Groth16, deny (y = 0)": 314849,
+    "v2 Groth16, approve (y = 1)": 334761,
+    "v2 mock, deny (y = 0)": 128552,
+    "v2 mock, approve (y = 1)": 148464,
+    "v3 Groth16, deny (y = 0)": 322009,
+    "v3 Groth16, approve (y = 1)": 341933,
+    "v3 mock, deny (y = 0)": 129087,
+    "v3 mock, approve (y = 1)": 149011,
+    "v1-packed Groth16, deny (y = 0)": 291096,
+    "v1-packed Groth16, approve (y = 1)": 291132,
+    "v1-packed mock, deny (y = 0)": 104799,
+    "v1-packed mock, approve (y = 1)": 104835,
+    "v3-packed Groth16, deny (y = 0)": 298280,
+    "v3-packed Groth16, approve (y = 1)": 298304,
+    "v3-packed mock, deny (y = 0)": 105358,
+    "v3-packed mock, approve (y = 1)": 105382,
+    "direct evaluation, n = 4": 118989,
+    "direct evaluation, n = 8": 124373,
+    "direct evaluation, n = 16": 135142,
+    "direct evaluation, n = 32": 156680,
+    "direct evaluation, n = 64": 199760,
+    "direct evaluation (packed), n = 4": 75360,
+    "direct evaluation (packed), n = 8": 80744,
+    "direct evaluation (packed), n = 16": 91513,
+    "direct evaluation (packed), n = 32": 113051,
+    "direct evaluation (packed), n = 64": 156131
+  },
+  "samples": {
+    "v1 Groth16, deny (y = 0)": [
+      314825,
+      314825,
+      314825,
+      314825,
+      314825,
+      314825,
+      314825,
+      314825
+    ],
+    "v1 Groth16, approve (y = 1)": [
+      334761,
+      334761,
+      334761,
+      334761,
+      334761,
+      334761,
+      334761,
+      334761
+    ],
+    "v1 mock, deny (y = 0)": [
+      128528,
+      128528,
+      128528,
+      128528,
+      128528,
+      128528,
+      128528,
+      128528
+    ],
+    "v1 mock, approve (y = 1)": [
+      148464,
+      148464,
+      148464,
+      148464,
+      148464,
+      148464,
+      148464,
+      148464
+    ],
+    "v2 Groth16, deny (y = 0)": [
+      314849,
+      314849,
+      314849,
+      314849,
+      314849,
+      314849,
+      314849,
+      314849
+    ],
+    "v2 Groth16, approve (y = 1)": [
+      334761,
+      334761,
+      334761,
+      334761,
+      334761,
+      334761,
+      334761,
+      334761
+    ],
+    "v2 mock, deny (y = 0)": [
+      128552,
+      128552,
+      128552,
+      128552,
+      128552,
+      128552,
+      128552,
+      128552
+    ],
+    "v2 mock, approve (y = 1)": [
+      148464,
+      148464,
+      148464,
+      148464,
+      148464,
+      148464,
+      148464,
+      148464
+    ],
+    "v3 Groth16, deny (y = 0)": [
+      322009,
+      322009,
+      322009,
+      322009,
+      322009,
+      322009,
+      322009,
+      322009
+    ],
+    "v3 Groth16, approve (y = 1)": [
+      341933,
+      341933,
+      341933,
+      341933,
+      341933,
+      341933,
+      341933,
+      341933
+    ],
+    "v3 mock, deny (y = 0)": [
+      129087,
+      129087,
+      129087,
+      129087,
+      129087,
+      129087,
+      129087,
+      129087
+    ],
+    "v3 mock, approve (y = 1)": [
+      149011,
+      149011,
+      149011,
+      149011,
+      149011,
+      149011,
+      149011,
+      149011
+    ],
+    "v1-packed Groth16, deny (y = 0)": [
+      291096,
+      291096,
+      291096,
+      291096,
+      291096,
+      291096,
+      291096,
+      291096
+    ],
+    "v1-packed Groth16, approve (y = 1)": [
+      291132,
+      291132,
+      291132,
+      291132,
+      291132,
+      291132,
+      291132,
+      291132
+    ],
+    "v1-packed mock, deny (y = 0)": [
+      104799,
+      104799,
+      104799,
+      104799,
+      104799,
+      104799,
+      104799,
+      104799
+    ],
+    "v1-packed mock, approve (y = 1)": [
+      104835,
+      104835,
+      104835,
+      104835,
+      104835,
+      104835,
+      104835,
+      104835
+    ],
+    "v3-packed Groth16, deny (y = 0)": [
+      298280,
+      298280,
+      298280,
+      298280,
+      298280,
+      298280,
+      298280,
+      298280
+    ],
+    "v3-packed Groth16, approve (y = 1)": [
+      298304,
+      298304,
+      298304,
+      298304,
+      298304,
+      298304,
+      298304,
+      298304
+    ],
+    "v3-packed mock, deny (y = 0)": [
+      105358,
+      105358,
+      105358,
+      105358,
+      105358,
+      105358,
+      105358,
+      105358
+    ],
+    "v3-packed mock, approve (y = 1)": [
+      105382,
+      105382,
+      105382,
+      105382,
+      105382,
+      105382,
+      105382,
+      105382
+    ],
+    "direct evaluation, n = 4": [
+      118989,
+      118989,
+      118989,
+      118989,
+      118989,
+      118989,
+      118989,
+      118989
+    ],
+    "direct evaluation, n = 8": [
+      124373,
+      124373,
+      124373,
+      124373,
+      124373,
+      124373,
+      124373,
+      124373
+    ],
+    "direct evaluation, n = 16": [
+      135142,
+      135142,
+      135142,
+      135142,
+      135142,
+      135142,
+      135142,
+      135142
+    ],
+    "direct evaluation, n = 32": [
+      156680,
+      156680,
+      156680,
+      156680,
+      156680,
+      156680,
+      156680,
+      156680
+    ],
+    "direct evaluation, n = 64": [
+      199760,
+      199760,
+      199760,
+      199760,
+      199760,
+      199760,
+      199760,
+      199760
+    ],
+    "direct evaluation (packed), n = 4": [
+      75360,
+      75360,
+      75360,
+      75360,
+      75360,
+      75360,
+      75360,
+      75360
+    ],
+    "direct evaluation (packed), n = 8": [
+      80744,
+      80744,
+      80744,
+      80744,
+      80744,
+      80744,
+      80744,
+      80744
+    ],
+    "direct evaluation (packed), n = 16": [
+      91513,
+      91513,
+      91513,
+      91513,
+      91513,
+      91513,
+      91513,
+      91513
+    ],
+    "direct evaluation (packed), n = 32": [
+      113051,
+      113051,
+      113051,
+      113051,
+      113051,
+      113051,
+      113051,
+      113051
+    ],
+    "direct evaluation (packed), n = 64": [
+      156131,
+      156131,
+      156131,
+      156131,
+      156131,
+      156131,
+      156131,
+      156131
+    ]
+  },
+  "note": "Measured in the Hardhat emulator (EDR). Each measurement repeated on a fresh network; all repetitions identical. The direct variant includes calldata growing with the number of features and an input hash as the audit anchor. Break-even is computed against the direct variant with the same record layout."
 }

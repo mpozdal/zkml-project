@@ -4,18 +4,18 @@ include "circuits/comparators.circom";
 include "circuits/bitify.circom";
 
 // ===========================================================================
-// Obwod o UKLADZIE OGRANICZEN IDENTYCZNYM z credit_classifier.circom.
+// Circuit with a constraint system IDENTICAL to credit_classifier.circom.
 //
-// Rozni sie wylacznie sposobem wyliczania swiadka: przypisania nieograniczone
-// (strzalka <--) dla ilorazu i reszty sa przesuniete o stala FORGE. Poniewaz
-// przypisania <-- nie tworza ograniczen, powstaly plik R1CS jest bit w bit
-// taki sam jak dla obwodu uczciwego, a wiec ten sam klucz dowodzacy i ten sam
-// klucz weryfikujacy pozostaja wazne.
+// It differs only in how the witness is computed: the unconstrained
+// assignments (<--) for quotient and remainder are shifted by the constant
+// FORGE. Since <-- assignments create no constraints, the resulting R1CS file
+// is bit-for-bit the same as for the honest circuit, so the same proving key
+// and the same verification key remain valid.
 //
-// Rownanie absProd === absQuot * SCALE + absRem nadal jest spelnione, bo
-// para (absQuot - FORGE, absRem + FORGE * SCALE) je spelnia. Brakuje jednak
-// ograniczenia 0 <= absRem < SCALE, ktore wymuszaloby jednoznacznosc rozkladu
-// na iloraz i reszte. Ten brak jest przedmiotem punktu 5.1.4 pracy.
+// The equation absProd === absQuot * SCALE + absRem still holds, because the
+// pair (absQuot - FORGE, absRem + FORGE * SCALE) satisfies it. What is missing
+// is the constraint 0 <= absRem < SCALE that would make the decomposition
+// into quotient and remainder unique (Section 5.1.4 of the thesis).
 // ===========================================================================
 
 template CreditClassifierForged(FORGE) {
@@ -23,8 +23,8 @@ template CreditClassifierForged(FORGE) {
     signal input x[4];
     signal output y;
 
-    var w[4] = [-274, -236, -189, 359];
-    var b = 916;
+    var w[4] = [-269, -242, -189, 360];
+    var b = 906;
     var SCALE = 1000;
 
     component xBits[4];
@@ -58,7 +58,7 @@ template CreditClassifierForged(FORGE) {
         negDoubleProd[i] <== 2 * products[i];
         absProd[i] <== products[i] - prodNeg[i] * negDoubleProd[i];
 
-        // Jedyna zmiana wzgledem obwodu uczciwego: przesuniecie rozkladu.
+        // The only change from the honest circuit: the shifted decomposition.
         if (i == 0) {
             absQuot[i] <-- absProd[i] \ SCALE - FORGE;
             absRem[i]  <-- absProd[i] % SCALE + FORGE * SCALE;

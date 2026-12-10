@@ -21,15 +21,13 @@ export function toUnsigned32Bit(signedValue: number): number {
     throw new Error(`Expected integer feature value, got ${signedValue}.`);
   }
 
-  if (signedValue < 0) {
-    return signedValue + 2 ** 32;
+  // The circuit reads bit 31 as the sign, so only [-2^31, 2^31) round-trips;
+  // anything outside would be proven with the opposite sign.
+  if (signedValue < -(2 ** 31) || signedValue >= 2 ** 31) {
+    throw new Error(`Feature value ${signedValue} does not fit in a signed 32-bit integer.`);
   }
 
-  if (signedValue >= 2 ** 32) {
-    throw new Error(`Feature value ${signedValue} does not fit in 32 bits.`);
-  }
-
-  return signedValue;
+  return signedValue < 0 ? signedValue + 2 ** 32 : signedValue;
 }
 
 export function toCircuitFieldElements(fixedPointFeatures: number[]): number[] {
@@ -52,7 +50,8 @@ export function computeFixedPointScore(features: number[], config: ModelConfig):
 
 export function predictDecision(rawFeatures: number[], config: ModelConfig): 0 | 1 {
   const features = toFixedPointFeatures(rawFeatures, config);
-  return computeFixedPointScore(features, config) > 0 ? 1 : 0;
+  // Same threshold as the circuit (GreaterEqThan): score >= 0 means approval.
+  return computeFixedPointScore(features, config) >= 0 ? 1 : 0;
 }
 
 export function toCircuitInputStrings(rawFeatures: number[], config: ModelConfig): string[] {
