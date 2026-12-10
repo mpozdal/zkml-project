@@ -1,0 +1,15 @@
+{
+  "tool": "picus",
+  "image": "veridise/picus:v1.0.3",
+  "note": "One score term (signed division) isolated from circuits/credit_classifier*.circom; amd64 under emulation on Apple M1. term_v1_wm269 is under-constrained: see check-counterexample.sh.",
+  "runs": [
+    {"circuit": "term_v1_wm269", "constraints": 45, "solver": "cvc5", "smtTimeoutMs": 5000,   "wallTimeS": 50,  "verdict": "Cannot determine whether the circuit is properly constrained"},
+    {"circuit": "term_v1_wp360", "constraints": 44, "solver": "cvc5", "smtTimeoutMs": 5000,   "wallTimeS": 50,  "verdict": "Cannot determine whether the circuit is properly constrained"},
+    {"circuit": "term_v2_wm269", "constraints": 98, "solver": "cvc5", "smtTimeoutMs": 5000,   "wallTimeS": 296, "verdict": "Cannot determine whether the circuit is properly constrained", "variant": "v2 before the 10-bit remainder bound"},
+    {"circuit": "term_v2_wp360", "constraints": 97, "solver": "cvc5", "smtTimeoutMs": 5000,   "wallTimeS": 298, "verdict": "Cannot determine whether the circuit is properly constrained", "variant": "v2 before the 10-bit remainder bound"},
+    {"circuit": "term_v3_wm269", "constraints": 109, "solver": "cvc5", "smtTimeoutMs": 5000,  "wallTimeS": 348, "verdict": "Cannot determine whether the circuit is properly constrained", "variant": "v2/v3 as committed"},
+    {"circuit": "term_v3_wp360", "constraints": 108, "solver": "cvc5", "smtTimeoutMs": 5000,  "wallTimeS": 348, "verdict": "Cannot determine whether the circuit is properly constrained", "variant": "v2/v3 as committed"},
+    {"circuit": "term_v1_wm269", "constraints": 45, "solver": "cvc5", "smtTimeoutMs": 120000, "wallTimeS": 971, "verdict": "Cannot determine whether the circuit is properly constrained"},
+    {"circuit": "term_v1_wm269", "constraints": 45, "solver": "z3",   "smtTimeoutMs": 120000, "wallTimeS": 39,  "verdict": "The circuit is properly constrained", "correct": false}
+  ]
+}
