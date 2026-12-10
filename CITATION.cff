@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "zkml-project: zk-SNARK-verified private credit scoring on Ethereum"
+abstract: >-
+  Research artifact for the paper "Security and Cost Analysis of
+  zk-SNARK-Verified Private Machine Learning Inference on Ethereum".
+  A logistic-regression credit model compiled to Circom circuits (v1-v3),
+  Groth16 proofs generated in the browser and verified by an on-chain
+  registry, attack scenarios (decision-bit and weight substitution,
+  witness forgery, proof replay and malleability, front-running), gas
+  measurements (Groth16, Plonk, fflonk, BLS12-381, struct packing), prover
+  scaling benchmarks and circuit analysis (Circomspect, Picus).
+authors:
+  - family-names: "Pożdał"
+    given-names: "Michał"
+    orcid: "https://orcid.org/0009-0000-5771-3720"
+license: MIT
+repository-code: "https://github.com/mpozdal/zkml-project"
+version: "1.0.0"
+date-released: "2026-12-10"
+keywords:
+  - zk-SNARK
+  - zero-knowledge machine learning
+  - Groth16
+  - Circom
+  - Ethereum
+  - smart contracts
+  - credit scoring
