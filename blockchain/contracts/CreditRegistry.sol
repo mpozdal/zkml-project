@@ -26,6 +26,10 @@ contract CreditRegistry is Ownable, Pausable {
     mapping(address => mapping(uint256 => CreditApplication))
         public userApplications;
 
+    // Rejects only a byte-identical resubmission: Groth16 proofs are malleable
+    // ((-A, -B, C) is also valid), so this does not bind a proof to one use.
+    // v1/v2 proofs carry no sender, so a mauled copy can be replayed from any
+    // account (ReplayAttack.test.ts); CreditRegistryV3 adds the sender check.
     mapping(bytes32 => bool) public usedProofHashes;
 
     event CreditAnchored(

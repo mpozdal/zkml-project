@@ -69,6 +69,22 @@ function addressAsField(address: string): bigint {
 	return BigInt(address);
 }
 
+/**
+ * Groth16 proofs are malleable: (-A, -B, C) satisfies the same pairing
+ * equation, e(-A, -B) = e(A, B), so anyone can turn a valid proof into a
+ * different valid proof without knowing the witness. A replay check keyed on
+ * the proof bytes therefore only blocks byte-identical resubmissions.
+ */
+const BN254_P = 21888242871839275222246405745257275088696311157297823662689037894645226208583n;
+
+function maul<T extends { a: [bigint, bigint]; b: [[bigint, bigint], [bigint, bigint]] }>(p: T): T {
+	return {
+		...p,
+		a: [p.a[0], BN254_P - p.a[1]],
+		b: [p.b[0], [BN254_P - p.b[1][0], BN254_P - p.b[1][1]]],
+	};
+}
+
 async function expectRevert(call: Promise<unknown>, reason: string): Promise<void> {
 	let threw = false;
 	try {
@@ -200,6 +216,41 @@ describe('v3: scenarios I-V with a sender-bound proof', function () {
 			),
 			'Proof already anchored.',
 		);
+	});
+
+	it('IV. replay with a mauled proof (-A, -B, C) is rejected by the sender check', async function () {
+		const { registry, verifier, victim, attacker } = await deployV3();
+
+		await registry.write.anchorCreditDecision(
+			[1n, victimProof.a, victimProof.b, victimProof.c, victimSignals],
+			{ account: victim.account },
+		);
+
+		// The mauled proof is still valid for [y, victim] and has a fresh hash,
+		// so it would pass usedProofHashes; only the sender binding stops it.
+		const mauled = maul(victimProof);
+		expect(
+			await verifier.read.verifyProof([mauled.a, mauled.b, mauled.c, victimSignals]),
+			'the mauled proof must still verify',
+		).to.equal(true);
+		await expectRevert(
+			registry.write.anchorCreditDecision(
+				[1n, mauled.a, mauled.b, mauled.c, victimSignals],
+				{ account: attacker.account },
+			),
+			'Proof not bound to sender.',
+		);
+
+		// The same mauled proof from the victim is accepted under a new ID:
+		// usedProofHashes is bypassed. This is not an attack - the applicant
+		// can always generate a fresh proof for their own data - but it shows
+		// that only the sender check, not the hash, blocks other accounts.
+		await registry.write.anchorCreditDecision(
+			[2n, mauled.a, mauled.b, mauled.c, victimSignals],
+			{ account: victim.account },
+		);
+		const [, , exists] = await registry.read.userApplications([victim.account.address, 2n]);
+		expect(exists).to.equal(true);
 	});
 
 	it('V. front-running: the attacker is rejected, the victim\'s record succeeds', async function () {
